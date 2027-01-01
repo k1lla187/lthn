@@ -77,7 +77,9 @@ function ConvertTo-LthnHandoverValue {
     param($Value)
     if ($null -eq $Value) { return "(chưa có dữ liệu)" }
     if ($Value -is [string] -or $Value -is [ValueType]) { $s=[string]$Value; if ([string]::IsNullOrWhiteSpace($s)) { return "(chưa có dữ liệu)" }; return $s }
-    if ($Value -is [Collections.IEnumerable]) { $rows=@(); foreach ($item in $Value) { if ($null -ne $item) { $rows+=([string]$item) } }; if ($rows.Count -eq 0) { return "(chưa có dữ liệu)" }; return ($rows -join "; ") }
+    if ($Value -is [Collections.IEnumerable] -and $Value -isnot [Collections.IDictionary]) { $rows=@(); foreach ($item in $Value) { if ($null -ne $item) { $rows+=@(ConvertTo-LthnHandoverValue $item) } }; if ($rows.Count -eq 0) { return "(chưa có dữ liệu)" }; return ($rows -join "; ") }
+    if ($Value -is [Collections.IDictionary]) { $rows=@(); foreach ($key in @($Value.Keys | Sort-Object)) { if ($null -ne $Value[$key]) { $rows += ([string]$key + '=' + (ConvertTo-LthnHandoverValue $Value[$key])) } }; if ($rows.Count -eq 0) { return "(chưa có dữ liệu)" }; return ($rows -join ', ') }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) { $rows=@(); foreach ($p in $Value.PSObject.Properties) { if ($null -ne $p.Value) { $rows += ($p.Name + '=' + (ConvertTo-LthnHandoverValue $p.Value)) } }; if ($rows.Count -eq 0) { return "(chưa có dữ liệu)" }; return ($rows -join ', ') }
     return [string]$Value
 }
 function Read-LthnHandoverJson {
@@ -101,21 +103,10 @@ function Read-LthnHandoverText {
     return [IO.File]::ReadAllText($item.FullName,$script:LthnHandoverUtf8)
 }
 function New-LthnQrSvg {
-    param([Parameter(Mandatory = $true)][string]$Text, [int]$PixelSize = 160)
-    $matrix = New-LthnQrMatrix -Text $Text
-    $quiet = 4; $total = 37
-    $path = New-Object System.Text.StringBuilder
-    for ($y = 0; $y -lt 29; $y++) {
-        $x = 0
-        while ($x -lt 29) {
-            if ($matrix.Grid[$y * 29 + $x]) {
-                $start = $x; while ($x -lt 29 -and $matrix.Grid[$y * 29 + $x]) { $x++ }
-                [void]$path.Append("M" + ($start + $quiet) + " " + ($y + $quiet) + "h" + ($x - $start) + "v1h-" + ($x - $start) + "z")
-            } else { $x++ }
-        }
-    }
-    $d = $path.ToString()
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + $total + ' ' + $total + '" width="' + $PixelSize + '" height="' + $PixelSize + '" role="img" aria-label="QR chưa kiểm chứng"><rect width="' + $total + '" height="' + $total + '" fill="#fff"/><path fill="#000" d="' + $d + '"/></svg>'
+    param([Parameter(Mandatory = $true)][string]$Text)
+    # Chưa phát hành QR: chức năng bị vô hiệu hóa cho đến khi có kiểm chứng đầu đọc.
+    Write-Warning "QR chưa phát hành."
+    return ""
 }
 function ConvertTo-LthnHandoverHardwareRows {
     param($Report)

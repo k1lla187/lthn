@@ -46,17 +46,19 @@ function Show-LthnMenu {
 }
 
 function Invoke-LthnMenuCollect {
-    param([Parameter(Mandatory = $true)][ValidateSet("before", "after")][string]$Stage)
+    param([Parameter(Mandatory = $true)][ValidateSet("before", "after")][string]$Stage,[scriptblock]$ReadLine = $null)
+    $reader = $(if ($null -ne $ReadLine) { $ReadLine } else { ${function:Read-LthnMenuLine} })
+    $assetRoot = $script:ToolkitRoot
     Write-Host ""
     Write-Host "Quét cấu hình $Stage."
-    $job = Read-LthnMenuLine "Nhập mã job (ví dụ LTHN-2026-0001; để trống để huỷ): "
+    $job = & $reader "Nhập mã job (ví dụ LTHN-2026-0001; để trống để huỷ): "
     if ([string]::IsNullOrWhiteSpace($job)) { Write-Host "Đã huỷ."; return }
-    $message = Read-LthnMenuLine "Ghi chú tuỳ chọn (Enter để bỏ qua): "
-    try { $validJob = Resolve-LthnJobCode -JobCode $job; $reportPath = Join-Path (Join-Path (Join-Path $script:ToolkitRoot "output") $validJob) ("report_{0}.json" -f $Stage) }
+    $message = & $reader "Ghi chú tuỳ chọn (Enter để bỏ qua): "
+    try { $validJob = Resolve-LthnJobCode -JobCode $job; $reportPath = Join-Path (Join-Path (Join-Path $assetRoot "output") $validJob) ("report_{0}.json" -f $Stage) }
     catch { Write-Warning $_.Exception.Message; return }
     $redo = $false
     if (Test-Path -LiteralPath $reportPath -PathType Leaf) {
-        $answer = Read-LthnMenuLine "Báo cáo $Stage của mã này đã tồn tại. Ghi đè? Nhập Y để xác nhận (mặc định không): "
+        $answer = & $reader "Báo cáo $Stage của mã này đã tồn tại. Ghi đè? Nhập Y để xác nhận (mặc định không): "
         if ($answer -notmatch "^[Yy]$") { Write-Host "Đã giữ nguyên báo cáo cũ."; return }
         $redo = $true
     } elseif (Test-Path -LiteralPath $reportPath) {
@@ -65,7 +67,7 @@ function Invoke-LthnMenuCollect {
     }
     Write-Host "Đang quét; vui lòng chờ..."
     try {
-        $exportArgs = @{ JobCode = $validJob; Stage = $Stage; PortableRoot = $script:ToolkitRoot; Notes = $message }
+        $exportArgs = @{ JobCode = $validJob; Stage = $Stage; PortableRoot = $assetRoot; Notes = $message }
         if ($redo) { $exportArgs.Force = $true }
         $result = Export-DeviceReport @exportArgs
         if ($null -eq $result) { throw "Export-DeviceReport không trả về thông tin tệp." }
@@ -80,11 +82,13 @@ function Invoke-LthnMenuCollect {
 }
 
 function Invoke-LthnMenuCompare {
-    param([AllowNull()][AllowEmptyString()][string]$BeforePath = "", [AllowNull()][AllowEmptyString()][string]$AfterPath = "")
+    param([AllowNull()][AllowEmptyString()][string]$BeforePath = "", [AllowNull()][AllowEmptyString()][string]$AfterPath = "", [scriptblock]$ReadLine = $null)
+    $reader = $(if ($null -ne $ReadLine) { $ReadLine } else { ${function:Read-LthnMenuLine} })
+    $assetRoot = $script:ToolkitRoot
     Write-Host ""
     Write-Host "So sánh Before vs After."
     if ([string]::IsNullOrWhiteSpace($BeforePath) -and [string]::IsNullOrWhiteSpace($AfterPath)) {
-        $entered = Read-LthnMenuLine "Nhập mã job hoặc đường dẫn báo cáo Before (Enter để huỷ): "
+        $entered = & $reader "Nhập mã job hoặc đường dẫn báo cáo Before (Enter để huỷ): "
         if ([string]::IsNullOrWhiteSpace($entered)) { Write-Host "Đã huỷ."; return }
         $entered = [Environment]::ExpandEnvironmentVariables($entered.Trim().Trim('"'))
         if ($entered -match "(?i)\.json$" -or $entered -match "[\\/]" -or $entered.StartsWith(".")) { $BeforePath = $entered }
@@ -96,31 +100,30 @@ function Invoke-LthnMenuCompare {
     }
     if ([string]::IsNullOrWhiteSpace($AfterPath)) {
         if ([string]::IsNullOrWhiteSpace($BeforePath)) {
-            $AfterPath = [Environment]::ExpandEnvironmentVariables(((Read-LthnMenuLine "Nhập đường dẫn báo cáo After (Enter để huỷ): ").Trim().Trim('"')))
+            $AfterPath = [Environment]::ExpandEnvironmentVariables(((& $reader "Nhập đường dẫn báo cáo After (Enter để huỷ): ").Trim().Trim('"')))
             if ([string]::IsNullOrWhiteSpace($AfterPath)) { Write-Host "Đã huỷ."; return }
         } else {
             $resolvedBefore = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BeforePath)
             if ((Split-Path -Leaf $resolvedBefore) -match "(?i)^report_before\.json$") { $AfterPath = Join-Path (Split-Path -Parent $resolvedBefore) "report_after.json" }
             else {
                 $suggestion = Join-Path (Split-Path -Parent $resolvedBefore) "report_after.json"
-                $ShowAfter = Read-LthnMenuLine "Đường dẫn After (Enter dùng đề xuất $suggestion): "
+                $ShowAfter = & $reader "Đường dẫn After (Enter dùng đề xuất $suggestion): "
                 if ([string]::IsNullOrWhiteSpace($ShowAfter)) { $AfterPath = $suggestion }
                 else { $AfterPath = [Environment]::ExpandEnvironmentVariables($ShowAfter.Trim().Trim('"')) }
             }
         }
     }
     try {
-        $null = Compare-DeviceReports -BeforePath $BeforePath -AfterPath $AfterPath
         $comparison = Compare-DeviceReports -BeforePath $BeforePath -AfterPath $AfterPath
         Write-Host ""
         $prompt = "Lưu kết quả? (J: diff_report.json, T: diff_report.txt, Enter để bỏ qua): "
         $outputFolder = [IO.Path]::GetDirectoryName($comparison.BeforePath)
-        if ([string]::IsNullOrWhiteSpace($outputFolder)) { $outputFolder = Join-Path $script:ToolkitRoot "output" }
+        if ([string]::IsNullOrWhiteSpace($outputFolder)) { $outputFolder = Join-Path $assetRoot "output" }
         $reportName = Split-Path -Leaf $comparison.BeforePath
         $isLegacyReport = ($reportName -match "^(?i:report_(before|after)(?:_.*)?|report)\.json$")
-        if ($isLegacyReport) { $outputFolder = Join-Path (Join-Path $script:ToolkitRoot "output") ($comparison.JobCode.Trim()) }
+        if ($isLegacyReport) { $outputFolder = Join-Path (Join-Path $assetRoot "output") ($comparison.JobCode.Trim()) }
         Write-Host ("Thư mục xuất kết quả: " + $outputFolder)
-        $save = Read-LthnMenuLine $prompt
+        $save = & $reader $prompt
         $saveChoice = ([string]$save).Trim()
         if ($saveChoice -match "^(?i:J|JSON|T|TXT)$") {
             $extension = "json"
@@ -139,6 +142,8 @@ function Invoke-LthnMenuCompare {
 function Invoke-LthnMenuStep {
     param([AllowNull()][AllowEmptyString()][string]$Choice, [scriptblock]$InputReader = $null)
     $reader = $(if ($null -ne $InputReader) { $InputReader } else { ${function:Read-LthnMenuLine} })
+    # Giữ code/data gốc; PortableRoot chỉ là nơi ghi output/log.
+    $assetRoot = $(if ($moduleRoot) { Split-Path -Parent $moduleRoot } else { $script:LthnMenuAssetRoot })
     $choiceText = ([string]$Choice).Trim()
     try {
         switch ($choiceText) {
@@ -150,19 +155,21 @@ function Invoke-LthnMenuStep {
                 if ($null -eq $code) { return $true }
                 $code = $code.Trim()
                 if ($code -ne "" -and $code -notmatch "^[A-Za-z0-9][A-Za-z0-9._-]*$") { Write-Warning "Mã job không hợp lệ."; return $true }
-                Invoke-LthnInstallMenu -CatalogPath (Join-Path $script:ToolkitRoot "config\apps.json") -PortableRoot $script:ToolkitRoot -JobCode $code -ReadLine $reader
+                Invoke-LthnInstallMenu -CatalogPath (Join-Path $assetRoot "config\apps.json") -PortableRoot $script:ToolkitRoot -JobCode $code -ReadLine $reader
             }
             "5" { Invoke-LthnTweaksMenu -PortableRoot $script:ToolkitRoot -ReadLine $reader }
-            "6" { Invoke-LthnKbMenu -KbPath (Join-Path $script:ToolkitRoot "config\kb_errors.json") -ReadLine $reader }
-            "7" { Invoke-LthnHandoverReportMenu -PortableRoot $script:ToolkitRoot -TemplatePath (Join-Path $script:ToolkitRoot "templates\handover.html") -ReadLine $reader }
+            "6" { Invoke-LthnKbMenu -KbPath (Join-Path $assetRoot "config\kb_errors.json") -ReadLine $reader }
+            "7" { Invoke-LthnHandoverReportMenu -PortableRoot $script:ToolkitRoot -TemplatePath (Join-Path $assetRoot "templates\handover.html") -ReadLine $reader }
             "0" { Write-Host "Tạm biệt."; return $false }
             default { Write-Warning "Lựa chọn không hợp lệ. Nhập 0-7." }
         }
     } catch { Write-Warning ("Lỗi chức năng: " + $_.Exception.Message) }
     if ($null -ne $InputReader) { return $true }
     $more = & $reader "Nhấn Enter để tiếp tục..."
-    if ($null -eq $more) { return $false }
-    return $true
+    # Cảnh báo từ lệnh con có thể làm pipeline không có giá trị; chỉ kết thúc khi reader trả về $null, không nhầm chuỗi rỗng.
+    $keepGoing = $true
+    if ($null -eq $more) { $keepGoing = $false }
+    return $keepGoing
 }
 function Invoke-LthnMenu {
     while ($true) {
@@ -183,18 +190,15 @@ function Initialize-LthnMenuModules {
         if (-not (Test-Path -LiteralPath (Join-Path $moduleRoot "kb.ps1") -PathType Leaf)) { throw "Không xác định được thư mục modules." }
         $codeRoot = Split-Path -Parent $moduleRoot
     }
-    $rootToUse = $codeRoot
-    if (-not [string]::IsNullOrWhiteSpace($Root)) { $rootToUse = $Root }
-    if (-not (Test-Path -LiteralPath $rootToUse -PathType Container)) { throw "Không tìm thấy thư mục output: $rootToUse" }
-    $rootToUse = [IO.Path]::GetFullPath($rootToUse)
-    foreach ($name in @("collector","diff","installer","tweaks","kb","report")) {
-        $file = Join-Path $moduleRoot ($name + ".ps1")
-        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Thiếu module: $name" }
-        Import-Module -Name $file -Global -Force -ErrorAction Stop
-    }
+    $codeRoot = [IO.Path]::GetFullPath($codeRoot)
+    $moduleRoot = [IO.Path]::GetFullPath($moduleRoot)
+    $rootToUse = $codeRoot   # output/log root only; asset root always points at the source package.
+    if (-not [string]::IsNullOrWhiteSpace($Root)) { $rootToUse = [IO.Path]::GetFullPath($Root) }
+    if (-not (Test-Path -LiteralPath $rootToUse -PathType Container)) { [void][IO.Directory]::CreateDirectory($rootToUse) }
     foreach ($asset in @("config\apps.json", "config\kb_errors.json", "templates\handover.html")) {
         if (-not (Test-Path -LiteralPath (Join-Path $codeRoot $asset) -PathType Leaf)) { throw "Thiếu tài nguyên: $asset" }
     }
+    $script:LthnMenuAssetRoot = $codeRoot
     $script:ToolkitRoot = $rootToUse
 }
 function Invoke-LthnTimedMenu {
