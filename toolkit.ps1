@@ -33,12 +33,10 @@ function Wait-LthnMenuEnter {
 }
 
 function Show-LthnMenu {
-    Write-Host ""
-    Write-Host "===== LAPTOPHN IT SUPPORT TOOLKIT | NHÓM 8 ====="
-    Write-Host "  1. Quét cấu hình Before"
-    Write-Host "  2. Quét cấu hình After"
-    Write-Host "  3. So sánh Before vs After"
-    Write-Host "  4. Cài đặt phần mềm nhanh (winget)"
+    Write-Host ""; Write-Host "===== LAPTOPHN IT SUPPORT TOOLKIT | NHÓM 8 ====="
+    Write-Host "  1. Quét cấu hình Before"; Write-Host "  2. Quét cấu hình After"; Write-Host "  3. So sánh Before vs After"
+    Write-Host "  4. Cài đặt phần mềm nhanh (winget, xác nhận từng món)"; Write-Host "  5. Kiểm tra và dọn dẹp an toàn (có xác nhận)"
+    Write-Host "  6. Tra cứu lỗi laptop (KB offline)"; Write-Host "  7. Tạo biên bản bàn giao HTML (A4)"
     Write-Host "  0. Thoát"
 }
 
@@ -134,59 +132,73 @@ function Invoke-LthnMenuCompare {
 }
 
 function Invoke-LthnMenuStep {
-    param([AllowNull()][AllowEmptyString()][string]$Choice)
-    switch ($Choice.Trim()) {
-        "1" { Invoke-LthnMenuCollect -Stage before; Wait-LthnMenuEnter }
-        "2" { Invoke-LthnMenuCollect -Stage after; Wait-LthnMenuEnter }
-        "3" { Invoke-LthnMenuCompare; Wait-LthnMenuEnter }
-        "4" { Write-Host ""; Write-Host "Cài đặt phần mềm nhanh: Đang phát triển."; Wait-LthnMenuEnter }
-        "0" { Write-Host "Tạm biệt."; return $false }
-        default { Write-Host "Lựa chọn không hợp lệ. Nhập 0, 1, 2, 3 hoặc 4." }
-    }
+    param([AllowNull()][AllowEmptyString()][string]$Choice, [scriptblock]$InputReader = $null)
+    $reader = $(if ($null -ne $InputReader) { $InputReader } else { ${function:Read-LthnMenuLine} })
+    $choiceText = ([string]$Choice).Trim()
+    try {
+        switch ($choiceText) {
+            "1" { Invoke-LthnMenuCollect -Stage before -ReadLine $reader }
+            "2" { Invoke-LthnMenuCollect -Stage after -ReadLine $reader }
+            "3" { Invoke-LthnMenuCompare -ReadLine $reader }
+            "4" {
+                $code = (& $reader "Mã job để lưu log cài đặt (Enter bỏ qua): ")
+                if ($null -eq $code) { return $true }
+                $code = $code.Trim()
+                if ($code -ne "" -and $code -notmatch "^[A-Za-z0-9][A-Za-z0-9._-]*$") { Write-Warning "Mã job không hợp lệ."; return $true }
+                Invoke-LthnInstallMenu -CatalogPath (Join-Path $script:ToolkitRoot "config\apps.json") -PortableRoot $script:ToolkitRoot -JobCode $code -ReadLine $reader
+            }
+            "5" { Invoke-LthnTweaksMenu -PortableRoot $script:ToolkitRoot -ReadLine $reader }
+            "6" { Invoke-LthnKbMenu -KbPath (Join-Path $script:ToolkitRoot "config\kb_errors.json") -ReadLine $reader }
+            "7" { Invoke-LthnHandoverReportMenu -PortableRoot $script:ToolkitRoot -TemplatePath (Join-Path $script:ToolkitRoot "templates\handover.html") -ReadLine $reader }
+            "0" { Write-Host "Tạm biệt."; return $false }
+            default { Write-Warning "Lựa chọn không hợp lệ. Nhập 0-7." }
+        }
+    } catch { Write-Warning ("Lỗi chức năng: " + $_.Exception.Message) }
+    if ($null -ne $InputReader) { return $true }
+    $more = & $reader "Nhấn Enter để tiếp tục..."
+    if ($null -eq $more) { return $false }
     return $true
 }
-
 function Invoke-LthnMenu {
     while ($true) {
         Show-LthnMenu
-        try { $choice = Read-LthnMenuLine "Chọn chức năng [0-4]: " } catch { Write-Warning $_.Exception.Message; return }
+        try { $choice = Read-LthnMenuLine "Chọn chức năng [0-7]: " } catch { Write-Warning $_.Exception.Message; return }
         if ($null -eq $choice) { Write-Host ""; Write-Host "Kết thúc nhập liệu. Tạm biệt."; return }
         $keepGoing = Invoke-LthnMenuStep -Choice $choice
         if (-not [bool]$keepGoing) { return }
     }
 }
-
 function Initialize-LthnMenuModules {
     param([AllowNull()][AllowEmptyString()][string]$Root)
-    if ([string]::IsNullOrWhiteSpace($Root)) { $rootToUse = $script:ToolkitRoot } else { $rootToUse = $Root }
-    $rootToUse = Resolve-LthnPortableRoot -PortableRoot $rootToUse
-    foreach ($module in @("modules\collector.ps1", "modules\diff.ps1")) {
-        $path = Join-Path $rootToUse $module
+    $codeRoot = $script:ToolkitRoot
+    if (-not (Test-Path -LiteralPath (Join-Path $codeRoot "modules\kb.ps1") -PathType Leaf)) { $codeRoot = Join-Path (Split-Path -Parent $codeRoot) "default-workspace" }
+    if ([string]::IsNullOrWhiteSpace($Root)) { $rootToUse = $codeRoot } else { $rootToUse = $Root }
+    foreach ($module in @("modules\collector.ps1", "modules\diff.ps1", "modules\installer.ps1", "modules\tweaks.ps1", "modules\kb.ps1", "modules\report.ps1")) {
+        $path = Join-Path $codeRoot $module
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Thiếu module bắt buộc: $path" }
         . $path
     }
+    $rootToUse = Resolve-LthnPortableRoot -PortableRoot $rootToUse
+    foreach ($asset in @("config\apps.json", "config\kb_errors.json", "templates\handover.html")) {
+        $assetPath = Join-Path $codeRoot $asset
+        if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) { throw "Thiếu tài nguyên bắt buộc: $asset" }
+    }
     $script:ToolkitRoot = $rootToUse
 }
-
 function Invoke-LthnTimedMenu {
-    param(
-        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Timeline,
-        [int]$DelayMs = 40,
-        [AllowNull()][AllowEmptyString()][string]$BeforePath = "",
-        [AllowNull()][AllowEmptyString()][string]$AfterPath = ""
-    )
+    param([AllowEmptyCollection()][AllowEmptyString()][string[]]$Timeline = @(), [int]$DelayMs = 40, [AllowNull()][AllowEmptyString()][string]$BeforePath = "", [AllowNull()][AllowEmptyString()][string]$AfterPath = "", [scriptblock]$InputReader = $null)
     if ($DelayMs -lt 0 -or $DelayMs -gt 5000) { throw "DelayMs phải từ 0 đến 5000." }
+    if ($null -ne $InputReader -and [string]::IsNullOrWhiteSpace($BeforePath) -and [string]::IsNullOrWhiteSpace($AfterPath)) {
+        foreach ($entry in $Timeline) { [void](Invoke-LthnMenuStep -Choice ([string]$entry) -InputReader $InputReader) }
+        return
+    }
     if ($DelayMs -gt 0) { foreach ($entry in $Timeline) {
-        for ($i = 0; $i -lt $entry.Length; $i++) { [Console]::Write($entry[$i]); Start-Sleep -Milliseconds $DelayMs }
+        foreach ($ch in ([string]$entry).ToCharArray()) { [Console]::Write([string]$ch); Start-Sleep -Milliseconds $DelayMs }
         [Console]::WriteLine()
     } } else { foreach ($entry in $Timeline) { [Console]::WriteLine($entry) } }
-    if (-not [string]::IsNullOrWhiteSpace($BeforePath) -and -not [string]::IsNullOrWhiteSpace($AfterPath)) {
-        Invoke-LthnMenuCompare -BeforePath $BeforePath -AfterPath $AfterPath
-    } else { Invoke-LthnMenu }
+    if (-not [string]::IsNullOrWhiteSpace($BeforePath) -and -not [string]::IsNullOrWhiteSpace($AfterPath)) { Invoke-LthnMenuCompare -BeforePath $BeforePath -AfterPath $AfterPath } else { Invoke-LthnMenu }
 }
 
 if ($MyInvocation.InvocationName -ne "." -and $MyInvocation.InvocationName -ne "&") {
-    Initialize-LthnMenuModules -Root $PortableRoot
-    try { Invoke-LthnMenu } catch { Write-Warning ("Lỗi toolkit: " + $_.Exception.Message); exit 1 }
+    try { Initialize-LthnMenuModules -Root $PortableRoot; Invoke-LthnMenu; exit 0 } catch { Write-Warning ("Lỗi toolkit: " + $_.Exception.Message); exit 1 }
 }
-

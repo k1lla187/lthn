@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   syntax-json:
-    name: Kiểm tra trên Windows PowerShell 5.1
+    name: Kiểm tra cú pháp và danh mục không chạy hệ thống
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +16,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          foreach ($file in @(".\toolkit.ps1", ".\run.ps1", ".\modules\collector.ps1", ".\modules\diff.ps1")) {
+          foreach ($file in @(".\toolkit.ps1", ".\run.ps1", ".\modules\collector.ps1", ".\modules\diff.ps1", ".\modules\installer.ps1", ".\modules\tweaks.ps1", ".\modules\kb.ps1", ".\modules\report.ps1")) {
               $tokens = $null; $parseErrors = $null
               [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $file), [ref]$tokens, [ref]$parseErrors)
               if ($parseErrors.Count -gt 0) {
@@ -32,5 +32,10 @@ jobs:
                   if (-not $app.winget_id -or -not $app.name -or -not $app.note) { throw "Thiếu trường ứng dụng trong gói $($package.id)." }
               }
           }
-          Write-Host "JSON hợp lệ: apps.json"
+          $kb = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path (Get-Location) "config\kb_errors.json"), [Text.Encoding]::UTF8))
+          if ($kb.version -ne 1 -or @($kb.entries).Count -lt 1) { throw "KB không hợp lệ." }
+          foreach ($entry in $kb.entries) { if (-not $entry.id -or -not $entry.title -or -not $entry.symptoms -or @($entry.checks).Count -eq 0) { throw "Thiếu trường KB: $($entry.id)" } }
+          if (-not (Test-Path -LiteralPath ".\templates\handover.html" -PathType Leaf)) { throw "Thiếu mẫu biên bản." }
+          Write-Host "JSON hợp lệ: apps.json, kb_errors.json"
           Write-Host "Chỉ kiểm tra tĩnh, không gọi WMI, powercfg hoặc winget."
+          # Chỉ kiểm tra mẫu; không gọi winget, sfc, DISM, powercfg hay tải mạng.

@@ -4,90 +4,62 @@ Bộ công cụ PowerShell cục bộ hỗ trợ kỹ thuật viên bàn giao la
 
 Toolkit chỉ đọc phần cứng, ứng dụng và pin khi kỹ thuật viên chọn quét. Không tự sửa registry, tự bật/tắt dịch vụ hoặc thay đổi thiết lập hệ thống. Thư mục nguồn có thể chia sẻ; **không đưa `output/` lên GitHub vì có serial, thông tin máy và ứng dụng của thiết bị thật**.
 
-## Cấu trúc hiện tại
-
-```text
-laptophn-toolkit/                 # thư mục dự án
-├── CHAY.bat                      # mở menu bằng double-click; giữ cửa sổ sau khi thoát
-├── run.ps1                       # entry point ngắn, gọi toolkit.ps1
-├── toolkit.ps1                   # menu CLI: trước/sau, so sánh, cài app (đang phát triển)
-├── config/
-│   └── apps.json                 # danh mục ứng dụng mẫu theo 4 gói
-├── modules/
-│   ├── collector.ps1             # thu thập máy, pin, ứng dụng; xuất JSON và log
-│   └── diff.ps1                  # so sánh báo cáo trước/sau; xuất TXT/JSON
-├── output/                       # sinh khi chạy, không đưa vào Git
-├── .gitignore                     # chặn dữ liệu báo cáo, log, cấu hình cá nhân
-└── README.md
-```
-
-`templates/`, `installer.ps1`, `kb_errors.json` và kho tri thức Markdown chưa được triển khai.
+Toolkit hỗ trợ kỹ thuật viên thu thập cấu hình, so sánh thay đổi, tra lỗi ngoại tuyến và tạo biên bản bàn giao. Không tự sửa registry, không tự bật/tắt dịch vụ, Defender hay Windows Update. Dữ liệu báo cáo và log nằm trong `output/`, không đưa lên Git.
 
 ## Chạy nhanh
 
-Giải nén hoặc sao chép toàn bộ dự án cùng các thư mục con, không chỉ từng tệp `.ps1`.
-
-**Cách 1 — double-click `CHAY.bat`.** Menu mở trong cửa sổ PowerShell. Tệp giữ cửa sổ sau khi thoát nếu chạy bằng double-click, kể cả khi toolkit báo lỗi.
-
-**Cách 2 — PowerShell từ thư mục gốc:**
-
+**Offline (khuyến nghị):** giải nén toàn bộ dự án cùng các thư mục con, sau đó double-click [CHAY.bat](<CHAY.bat>) hoặc chạy:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\toolkit.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
+Các chức năng cục bộ đọc [apps.json](<config/apps.json>) và [kb_errors.json](<config/kb_errors.json>), không gọi mạng.
 
-Nếu cần cố định thư mục báo cáo, thêm `-PortableRoot "D:\LTHN-Work"` (thư mục phải tồn tại). Tuỳ chọn PowerShell 7 có thể gọi `pwsh -File .\run.ps1`; trên Windows PowerShell 5.1, cách chạy an toàn và ngắn nhất là lệnh trên.
-
-## Dùng menu và so sánh độc lập
-
-- **1 / 2 — Quét Before / After:** nhập mã job (ví dụ `LTHN-2026-0001`), ghi chú tùy chọn. Nếu báo cáo cùng stage đã có, menu hỏi trước khi ghi đè; mặc định giữ nguyên. Kết quả nằm trong `output\<JobCode>\`, gồm JSON, log và XML pin gốc nếu hệ thống tạo được.
-- **3 — So sánh:** nhập mã job hoặc đường dẫn `report_before.json`; tool tồn tại cạnh nó sẽ tự nhận `report_after.json`. Có thể chọn lưu `diff_report.txt` hoặc `.json` sau khi xem tóm tắt.
-- **4 — Cài đặt:** mới là thông báo **Đang phát triển**; chưa chạy `winget`.
-- **0 — Thoát.**
-
-So sánh trực tiếp bằng lệnh, không mở menu:
-
+**Online:** từ Windows PowerShell mở sẵn, chạy lệnh công khai trong [run.ps1](<run.ps1>) nhánh `main`:
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". .\modules\diff.ps1; Compare-DeviceReports -BeforePath ".\output\LTHN-2026-0001\report_before.json" -AfterPath ".\output\LTHN-2026-0001\report_after.json""
+irm https://raw.githubusercontent.com/k1lla187/lthn/main/run.ps1 | iex
 ```
+Bootstrap tải ZIP nguồn GitHub, kiểm tra tệp bắt buộc, thay `%TEMP%\lthn-toolkit` rồi mở toolkit trong cửa sổ mới. Không thay ExecutionPolicy lưu lâu dài. Khi lỗi mạng, script báo lỗi; có thể tải ZIP thủ công mà vẫn dùng offline. Cần kết nối GitHub để dùng cách online; bản mới chỉ có trên `main` sau khi push.
 
-Thêm `-ExportPath ".\output\LTHN-2026-0001\diff_report.txt"` để xuất tệp UTF-8 không BOM; dùng đuôi `.json` để xuất JSON. Đây là khung so sánh, không phải biên bản nghiệm thu đã ký.
+## Menu 0–7
 
-## Lộ trình tính năng
-
-| Trạng thái | Hạng mục | Hiện có / còn lại |
+| Mục | Thao tác | Ghi chú |
 |---|---|---|
-| Đã viết | `collector.ps1` | `Get-DeviceReport`, `Export-DeviceReport`; thu CPU, RAM, GPU, ổ, BIOS, serial, OS, ứng dụng và pin từ nguồn Windows. Đánh dấu adapter ảo `is_virtual`; lỗi pin đáng chú ý được ghi rõ, không đoán độ chai. |
-| Đã viết | `config/apps.json` | Bốn gói dữ liệu, 10 mã `winget` đã đối chiếu manifest công khai. Microsoft 365 Apps for enterprise cần xác nhận giấy phép trước khi tự cài; không có cài lậu. |
-| Đã viết | `diff.ps1` | Thay đổi phần cứng và GPU vật lý, ổ thêm/bớt, SMART/Health, cài mới/gỡ app, độ chai pin khi đủ dữ liệu; cảnh báo thiếu dữ liệu. Xuất TXT/JSON. |
-| Đã viết | `toolkit.ps1` | Menu CLI Before/After, chọn nguồn so sánh, lưu kết quả; chưa có giao diện đồ họa. |
-| Sắp làm | `modules/installer.ps1` | Chọn gói/app, kiểm tra `winget`, xác nhận trước khi cài, ghi log; tôn trọng bản quyền và không tự hardcode kích hoạt. |
-| Sắp làm | `config/kb_errors.json` và tài liệu Markdown | Tra lỗi thường gặp và hướng dẫn xử lý cục bộ; tool chưa gọi API hay AI. |
-| Sắp làm | `modules/report.ps1` và biên bản | Gộp Before/After, app đã cài, thông tin job nhập tay; xuất HTML/PDF/TXT, mã QR/ticket. Chưa có tích hợp API LTHNShop. |
-| Sau đó | `modules/tweaks.ps1` | Preset an toàn, có xác nhận; không tắt Defender hay Windows Update vĩnh viễn. Chưa làm. |
+| 1 / 2 | Quét Before / After | Hỏi mã job; không ghi đè báo cáo cũ nếu chưa xác nhận. |
+| 3 | So sánh Before / After | So sánh hai báo cáo thật; lưu diff JSON hoặc TXT. |
+| 4 | Cài phần mềm bằng winget | Chọn gói `g1`…`g4` hoặc danh sách `a1,a3`; hỏi Y/N từng mục. Lệnh `winget install --id ID -e --accept-package-agreements --accept-source-agreements`; ghi `install_log.txt` theo job hoặc `output/install_logs/` nếu không có job. Không có winget thì hướng dẫn, không cài gì. |
+| 5 | Kiểm tra, dọn tạm an toàn | Dọn tệp tạm cũ trong `%TEMP%`/`Windows\Temp` từng tệp có xác nhận, không duyệt thư mục con. SFC và DISM `/RestoreHealth` phải xác nhận riêng. Mở Windows Update/Device Manager hoặc xuất báo cáo pin HTML theo job. Không tắt dịch vụ hay sửa registry. |
+| 6 | Tra cứu sự cố | Tìm theo mã lỗi, tiêu đề, triệu chứng/từ khóa trong KB offline; `L` xem toàn bộ, Enter thoát. |
+| 7 | Biên bản bàn giao | Nhập tay khách hàng, điện thoại, tiếp nhận, ghi chú sửa chữa và ngày bàn giao `yyyy-MM-dd` (Enter để dùng hôm nay); ghép Before/After/diff và log đã lưu. In bản A4 bằng trình duyệt; chưa có API LTHNShop hay xuất PDF tự động. |
+| 0 | Thoát | |
 
-Các hạng mục đã viết đã được rà soát nguồn nhưng **chưa hoàn tất kiểm thử hồi quy lại toàn bộ**: máy thật mới tạo báo cáo bằng phiên bản collector trước khi thêm `is_virtual`, và phiên sửa packaging chưa có capability chạy PowerShell. Trước khi dùng cho khách, hãy làm theo [checklist kiểm thử trên Windows thật](#kiểm-thử-trên-máy-thật).
+> **Giới hạn hiện tại:** biên bản HTML không phát hành mã QR. Bộ dựng QR đang dở, chưa qua đầu đọc độc lập nên chưa thể dùng để quét hoặc đáp ứng trọn mục QR. Trong HTML có chỗ ghi rõ chưa có QR; dùng mã job + serial đối chiếu hồ sơ gốc. Mẫu A4 chưa được in thử trên máy đích.
 
-## Quyền riêng tư và lỗi thường gặp
+## Phạm vi và kiểm thử
 
-- `output/`, log, XML pin, cấu hình cá nhân được loại khỏi Git qua `.gitignore`. Vẫn phải kiểm tra nội dung commit: các tệp như JSON cấu hình mẫu hoặc tệp báo cáo đổi tên có thể không bị bộ lọc nhận ra. Đừng dùng `git add -f output`.
-- `0x422` khi tạo báo cáo pin: dịch vụ quản lý nguồn/pin bị tắt hoặc không khả dụng. Toolkit **không tự bật dịch vụ**. Kết quả ghi `battery_wear_pct = null`, tiếp tục thu dữ liệu nhóm khác. Nếu cần tra thêm, chỉ đọc trạng thái trước, không tự bật:
-  ```powershell
-  Get-Service -Name Power
-  powercfg /batteryreport /xml /output "$env:TEMP\lthn-battery.xml"
-  ```
-- `smart_status` rỗng hoặc `battery_wear_pct = null`: chưa đọc được dữ liệu, không có nghĩa là ổ khỏe hay pin đã chai 0%. GPU ảo lỗi được cảnh báo riêng và không tính là GPU vật lý.
-- Không có quyền đọc một số nhóm: phần thiếu để trống, xem `notes` trong JSON và log trong `logs/`. Chạy lại có `-Force` hoặc xác nhận ở menu chỉ khi chủ đích ghi đè JSON; bản gốc XML pin và log vẫn giữ tên riêng.
+- Chỉ ghi báo cáo, biên bản và log dưới `output/`; không đưa dữ liệu máy khách thật vào Git. Thêm `-PortableRoot "D:\LTHN-Work"` khi chạy toolkit để chọn thư mục dự án có sẵn khác.
+- Đã thử nạp cú pháp PowerShell 5.1, JSON danh mục/KB, tra cứu KB; chọn gói/app và xác nhận từng mục; dọn tệp tạm trong thư mục giả lập; SFC/DISM `-DryRun`; biên bản HTML với dữ liệu giả lập, kiểm tra chèn ký tự HTML vào ghi chú/log được mã hóa. Chưa cài winget thật, chưa chạy SFC/DISM thật, chưa gọi Windows Update/powercfg thật; chưa chạy trọn lần tải–cài online từ đầu đến cuối.
+- Trước khi giao khách, mở `CHAY.bat`; kiểm tra tra lỗi 6; xem danh mục 4 và thử một app sau khi xem lệnh; thử các thao tác không hủy tệp quan trọng ở 5; chọn 7 với một job giả, in A4 Times và rà dữ liệu. Các file trong `output/` bị `.gitignore` loại trừ.
+- Nếu thiếu dữ liệu pin/SMART, báo cáo giữ trống hoặc ghi không đo được; không suy luận 0% hoặc ổ khỏe. Lỗi `0x422` của `powercfg` không tự sửa; không tự bật dịch vụ.
 
-## Kiểm thử trên máy thật
+## Tệp dự án
 
-1. Chạy một mã job, chọn ghép Before/After và đối chiếu serial, BIOS, CPU, RAM, GPU, dung lượng ứng dụng với Windows.
-2. Thử máy không pin hoặc có lỗi `0x422`, máy không có NVMe; kết quả phải ghi chú, không tự báo khỏe hoặc chai 0%.
-3. Quét lại không xác nhận: JSON cũ không đổi. Xác nhận ghi đè: JSON mới, nhưng log/XML cũ vẫn còn.
-4. Chạy mục 3 với hai báo cáo thật, kiểm tra phần pin “chưa so sánh được”, adapter ảo không tạo thay đổi GPU vật lý; kiểm tra tệp xuất UTF-8 khi chọn lưu.
-5. Kiểm tra đường dẫn dự án có dấu tiếng Việt/khoảng trắng nếu sẽ triển khai qua thư mục chia sẻ.
+```text
+CHAY.bat                    mở menu trên Windows
+run.ps1                     chạy offline hoặc bootstrap bản online
+toolkit.ps1                 menu 0–7
+config/apps.json            gói, ứng dụng, WingetId
+config/kb_errors.json       KB lỗi laptop
+modules/collector.ps1      thu thập máy và ghi báo cáo Before/After
+modules/diff.ps1            so sánh báo cáo
+modules/installer.ps1       danh mục cài đặt và kiểm tra winget
+modules/tweaks.ps1          dọn tệp tạm, xác nhận SFC/DISM, mở chẩn đoán
+modules/kb.ps1              đọc và tìm KB
+modules/report.ps1          đọc dữ liệu, tạo biên bản; QR chưa phát hành
+templates/handover.html     mẫu biên bản bàn giao A4 Times
+.github/workflows/ci.yml    kiểm tra cú pháp PowerShell/JSON
+```
 
-## Git và phát hành
+## Quyền riêng tư, lỗi dữ liệu và phát hành
 
-Nguồn được đóng gói lên `https://github.com/k1lla187/lthn`. Không commit `output/` (dữ liệu máy có thể chứa thông tin nhận dạng thiết bị). Nhánh chính là `main`; khi có thể xác nhận không còn dữ liệu máy thật trong vùng stage, push bằng `git push -u origin main`.
-
-Kỹ thuật viên chỉ chạy code sau khi đã kiểm tra nội dung, không cần tải script từ URL lạ. `.bat` và `-ExecutionPolicy Bypass` chỉ áp dụng cho tiến trình PowerShell được gọi, không đổi ExecutionPolicy toàn hệ thống.
+- Báo cáo collector giữ dữ liệu máy thật trước/sau; diff chỉ báo thay đổi và cảnh báo dữ liệu thiếu. Khi đưa báo cáo cho khách, rà nội dung và log cài đặt trước khi in.
+- `output/` bị loại khỏi Git theo [.gitignore](<.gitignore>); không dùng `git add -f output`. Mã nguồn và mẫu được đóng gói tại `https://github.com/k1lla187/lthn`, nhánh `main`.

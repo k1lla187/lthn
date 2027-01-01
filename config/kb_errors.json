@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "description": "KB lỗi laptop thường gặp cho LAPTOPHN IT Support Toolkit. Thông tin là hướng kiểm tra an toàn, không thay thế chẩn đoán tại xưởng.",
+  "entries": [
+    {
+      "id": "KB-001",
+      "title": "Laptop không lên hình nhưng vẫn có nguồn",
+      "keywords": [
+        "không lên hình",
+        "màn hình đen",
+        "no display",
+        "không hiển thị",
+        "đèn nguồn sáng",
+        "màn hình đen không có gì"
+      ],
+      "symptoms": "Bấm nguồn có đèn/fan chạy nhưng màn hình không sáng hoặc chỉ sáng đèn nền.",
+      "causes": [
+        "Màn hình hoặc cáp màn hỏng",
+        "RAM/lắp RAM lỏng",
+        "Máy đang xuất hình ra cổng HDMI/DP",
+        "Bo mạch hoặc nguồn adapter lỗi"
+      ],
+      "checks": [
+        "Thử nguồn ngoài và quan sát chính xác khi cắm adapter.",
+        "Nối màn hình ngoài bằng HDMI/DP trước khi tháo máy; nếu có hình thì phần màn/cáp cần kiểm tra.",
+        "Không mở máy khách nếu chưa có quy trình ESD; kiểm tra RAM đúng vị trí theo hãng.",
+        "Ghi lại hiện tượng vào phiếu job; chụp ảnh trước khi giao khách."
+      ]
+    },
+    {
+      "id": "KB-002",
+      "title": "Mất Wi-Fi hoặc không hiện tên mạng",
+      "keywords": [
+        "wifi",
+        "wi-fi",
+        "không có wifi",
+        "mất driver wifi",
+        "không hiện mạng",
+        "wlan",
+        "không kết nối được wifi"
+      ],
+      "symptoms": "Không thấy biểu tượng Wi-Fi hoặc không tìm ra mạng, trong khi mạng khác dùng bình thường.",
+      "causes": [
+        "Driver Wi-Fi thiếu sau cài lại Windows",
+        "Chế độ máy bay được bật",
+        "Adapter bị disable trong Device Manager",
+        "Router/AP quá xa hoặc kênh 5GHz yếu"
+      ],
+      "checks": [
+        "Mở Device Manager (xem) và kiểm tra adapter Wi-Fi còn nhận diện không; không tự xóa driver.",
+        "Bật/tắt chế độ máy bay và kiểm tra Wi-Fi bị gạt tắt bằng phím chức năng.",
+        "Thử điện thoại cùng chỗ để xác nhận router.",
+        "Nếu cần cài driver: tải trực tiếp từ trang hãng máy; toolkit không tự tải driver lạ."
+      ]
+    },
+    {
+      "id": "KB-003",
+      "title": "Lỗi pin 0x422 khi powercfg /batteryreport",
+      "keywords": [
+        "0x422",
+        "batteryreport",
+        "báo cáo pin",
+        "pin không đo được",
+        "powercfg",
+        "lỗi dịch vụ pin"
+      ],
+      "symptoms": "powercfg /batteryreport trả lỗi 0x422; collector ghi battery_wear_pct = null.",
+      "causes": [
+        "Dịch vụ quản lý nguồn/pin bị tắt hoặc không chạy",
+        "Driver pin/chipset chưa phù hợp",
+        "Máy không có pin hoặc firmware đang lỗi"
+      ],
+      "checks": [
+        "Chỉ ĐỌC trạng thái: Get-Service -Name Power; ghi lại trạng thái cho kỹ thuật viên.",
+        "Không tự bật dịch vụ; nếu nghi thiết lập tắt có chủ đích thì nhờ người phụ trách quyết định.",
+        "Thử chạy powercfg /batteryreport /xml /output \"$env:TEMP\\lthn-battery.xml\" trong phiên admin tương ứng.",
+        "Cập nhật driver pin/chipset từ trang hãng; không dùng driver không rõ nguồn."
+      ]
+    },
+    {
+      "id": "KB-004",
+      "title": "Pin chai nhanh hoặc tụt pin nhanh",
+      "keywords": [
+        "pin chai",
+        "pin yếu",
+        "tụt pin",
+        "battery wear",
+        "chai pin",
+        "pin nhanh hết",
+        "wear"
+      ],
+      "symptoms": "Thời lượng dùng pin giảm rõ, sạc đầy nhanh nhưng dùng được ít giờ.",
+      "causes": [
+        "Tuổi chu kỳ pin",
+        "Phần mềm nền dùng CPU/GPU cao",
+        "Sạc bị nhiệt hoặc sạc không đúng chuẩn",
+        "Cài đặt hiệu năng tối đa liên tục"
+      ],
+      "checks": [
+        "Chỉ so sánh độ chai khi cả Before và After có số liệu; nếu null thì ghi chưa so sánh được.",
+        "Dùng thu thập của toolkit để ghi nhận độ chai; không tự đặt phần trăm bằng cảm quan.",
+        "Kiểm tra tác vụ nền, nhiệt độ khi rảnh và khi tải nhẹ.",
+        "Khuyến nghị khách về pin/tháo lắp theo hãng trước khi thay; không thay pin ngoài phạm vi đã báo giá."
+      ]
+    },
+    {
+      "id": "KB-005",
+      "title": "SSD NVMe không hiện SMART hoặc không nhận ổ",
+      "keywords": [
+        "nvme",
+        "không hiện smart",
+        "smart_status rỗng",
+        "ổ nvme không nhận",
+        "ssd không nhận",
+        "smart rỗng"
+      ],
+      "symptoms": "Windows vẫn boot nhưng collector ghi smart_status rỗng; hoặc ổ NVMe không được nhận.",
+      "causes": [
+        "Nguồn MSStorageDriver_FailurePredictStatus không hỗ trợ ong này",
+        "Ổ/khe NVMe lắp lỏng hoặc driver Storage lỗi",
+        "Ổ mới chưa khởi tạo"
+      ],
+      "checks": [
+        "smart_status rỗng nghĩa là chưa đọc được tín hiệu, KHÔNG kết luận ổ khỏe hoặc lỗi.",
+        "Kiểm tra Storage WMI và health_status của ổ; thử công cụ kiểm tra chuyên dụng nếu có.",
+        "Nếu ổ không được nhận trong BIOS/UEFI: kiểm tra lắp khe và firmware, không tự định dạng ổ khách.",
+        "Sao lưu dữ liệu trước mọi thao tác ổ; ghi rõ giới hạn tín hiệu trong biên bản."
+      ]
+    },
+    {
+      "id": "KB-006",
+      "title": "Máy chậm hoặc nóng bất thường",
+      "keywords": [
+        "máy chậm",
+        "chậm",
+        "nóng",
+        "quạt kêu",
+        "quá nhiệt",
+        "lag",
+        "đơ"
+      ],
+      "symptoms": "Máy chậm khi mở ứng dụng, quạt chạy lớn, nhiệt độ cao khi không tải nặng.",
+      "causes": [
+        "Tản nhiệt bụi bẩn hoặc keo tản nhiệt khô",
+        "Thiếu RAM/swap ổ đĩa",
+        "Dịch vụ nền hoặc phần mềm khởi động",
+        "Ổ đĩa sắp lỗi (xem health/smart)"
+      ],
+      "checks": [
+        "Đọc CPU/RAM/ổ trong report_after, so với trạng thái đã có trong Before; chỉ so khi cùng máy.",
+        "Vệ sinh tản nhiệt theo quy trình; không tháo sâu khi chưa có khách đồng ý.",
+        "Kiểm tra ứng dụng khởi động và dung lượng trống ổ; không tắt Defender/Windows Update làm mẹo.",
+        "Nếu ổ có health Warning/failure_predicted, thông báo khách và sao lưu dữ liệu."
+      ]
+    },
+    {
+      "id": "KB-007",
+      "title": "Màn hình xanh BSOD lặp lại",
+      "keywords": [
+        "bsod",
+        "màn hình xanh",
+        "blue screen",
+        "dừng đột ngột",
+        "kernel",
+        "lỗi dừng",
+        "bugcheck"
+      ],
+      "symptoms": "Máy khởi động lại và báo lỗi dừng kèm mã bugcheck khi dùng hoặc trong lúc khởi động.",
+      "causes": [
+        "Driver mới cài hoặc driver không tương thích",
+        "Ổ cứng/RAM lỗi",
+        "Sự cố cập nhật Windows",
+        "Nhiệt độ/quá trình phần cứng"
+      ],
+      "checks": [
+        "Ghi lại mã bugcheck chính xác (ví dụ IRQL_NOT_LESS_OR_EQUAL) trước khi tra.",
+        "Đối chiếu thời điểm cài driver/phần mềm mới; ưu tiên rollback chính thức nếu có.",
+        "Chạy kiểm tra bộ nhớ/ổ theo công cụ hãng; không dùng mẹo registry không rõ nguồn.",
+        "Nếu BSOD xảy ra khi cài lại Windows sạch, chuyển chẩn đoán phần cứng."
+      ]
+    },
+    {
+      "id": "KB-008",
+      "title": "Không nhận sạc hoặc pin không sạc",
+      "keywords": [
+        "không sạc",
+        "pin không sạc",
+        "sạc chậm",
+        "adapter",
+        "củ sạc",
+        "không nhận sạc",
+        "sạc lỗi"
+      ],
+      "symptoms": "Cắm sạc nhưng không báo đang sạc, sạc rất chậm hoặc chỉ chạy khi cắm điện.",
+      "causes": [
+        "Adapter/cáp/đầu nối DC lỗi",
+        "Pin hoặc mạch sạc",
+        "Cổng USB-C không đúng công suất",
+        "Bụi/lỏng đầu nối"
+      ],
+      "checks": [
+        "Dùng nguồn khác đúng công suất để kiểm tra; không tự tăng ampe.",
+        "Kiểm tra đầu nối, chân DC và tiếng/lỗi khi cắm; vệ sinh nhẹ nếu an toàn.",
+        "Ghi lại trạng thái sạc bằng công cụ Windows chỉ đọc; không thay pin khi chưa được duyệt.",
+        "Nếu máy bị nóng bất thường tại phần sạc, dừng dùng nguồn đó và báo khách ngay."
+      ]
+    },
+    {
+      "id": "KB-009",
+      "title": "Không lên hình hoặc treo sau cập nhật Windows",
+      "keywords": [
+        "treo sau cập nhật",
+        "không boot",
+        "khởi động",
+        "update treo",
+        "startup repair",
+        "không vào windows"
+      ],
+      "symptoms": "Máy chạy được nhưng treo logo hoặc khởi động lại trước màn hình đăng nhập sau cập nhật.",
+      "causes": [
+        "Cập nhật lỗi một phần",
+        "Driver đồ họa/lưu trữ chưa tương thích",
+        "Ổ đĩa sắp lỗi",
+        "Xung đột driver tùy chỉnh"
+      ],
+      "checks": [
+        "Ghi lại trạng thái trước khi làm gì; không format ổ khách.",
+        "Vào Windows Recovery nếu được, chọn Khôi phục cập nhật gần nhất hoặc khởi động an toàn.",
+        "Sao lưu ảnh/phiên bản hệ thống trước các bước sửa nếu có thể.",
+        "Sử dụng lệnh chẩn đoán chuẩn (sfc/DISM) qua toolkit menu 5, có xác nhận; không dùng lệnh xóa hệ thống không rõ nguồn."
+      ]
+    },
+    {
+      "id": "KB-010",
+      "title": "Loa/tai nghe không có âm thanh",
+      "keywords": [
+        "không có tiếng",
+        "âm thanh",
+        "loa",
+        "tai nghe",
+        "audio",
+        "mất loa",
+        "tiếng rè"
+      ],
+      "symptoms": "Không phát ra âm thanh qua loa hoặc tai nghe, thanh âm lượng vẫn chạy.",
+      "causes": [
+        "Thiết bị đầu ra bị chọn sai",
+        "Driver âm thanh lỗi",
+        "Giắc 3.5mm/cổng USB hoặc thiết bị ngoài hỏng",
+        "Service âm thanh Windows gặp lỗi"
+      ],
+      "checks": [
+        "Kiểm tra thiết bị đầu ra đã chọn đúng trong Sound settings.",
+        "Thử tai nghe khác/đầu ra khác; thử phát bằng trình phát offline.",
+        "Mở Device Manager chỉ để xem, không tự gỡ driver trước khi sao lưu điểm khôi phục.",
+        "Nếu âm thanh hoạt động qua tai nghe mà loa không có, nghi loa/mạch; chuyển phần cứng."
+      ]
+    },
+    {
+      "id": "KB-011",
+      "title": "Winget không tìm thấy hoặc cài ứng dụng lỗi",
+      "keywords": [
+        "winget",
+        "app installer",
+        "không cài được ứng dụng",
+        "install fail",
+        "appxlỗi",
+        "microsoft store"
+      ],
+      "symptoms": "Nếu chọn gói cài trong toolkit thì báo không tìm thấy winget hoặc lệnh winget trả mã lỗi.",
+      "causes": [
+        "Máy chưa có App Installer/winget",
+        "Không có mạng hoặc proxy chặn",
+        "Mã ứng dụng đổi/không còn",
+        "Giấy phép/app cần chữ ký nội bộ"
+      ],
+      "checks": [
+        "Cài Microsoft Store/App Installer theo hướng dẫn hãng trước; toolkit không tự cài winget.",
+        "Kiểm tra mạng và proxy; không tắt Defender hay tường lửa để lách.",
+        "Đọc output\\.\\<JobCode>\\install_log.txt để lấy exit code và thông báo cụ thể.",
+        "Chỉ cài phần mềm có nguồn chính thức/giấy phép hợp lệ cho khách."
+      ]
+    },
+    {
+      "id": "KB-012",
+      "title": "Touchpad hoặc bàn phím không phản hồi",
+      "keywords": [
+        "touchpad",
+        "bàn phím",
+        "keyboard",
+        "chuột cảm ứng",
+        "không gõ được",
+        "phím liệt"
+      ],
+      "symptoms": "Touchpad/bàn phím không phản hồi sau cập nhật hoặc bật máy.",
+      "causes": [
+        "Phím tắt tạm khóa touchpad",
+        "Driver HID lỗi",
+        "Cáp bàn phím lỏng",
+        "Bàn phím bị thay/dính nước"
+      ],
+      "checks": [
+        "Thử phím tắt bật/tắt touchpad của hãng và chuột ngoài.",
+        "Kiểm tra Device Manager (chỉ xem) xem thiết bị còn nhận diện.",
+        "Nếu có dấu hiệu nước: tắt máy, không sạc, chuyển kiểm tra phần cứng.",
+        "Không tự cài script bàn phím từ nguồn lạ."
+      ]
+    }
+  ]
+}
