@@ -10,13 +10,21 @@
     Chỉ dùng URL chính thức đang công bố. Không đổi ExecutionPolicy vĩnh viễn; không lưu khóa bí mật.
     Với bộ nhớ, mở cửa sổ PowerShell mới để nhập liệu trực tiếp; in lại lệnh offline sau khi tải.
 #>
+# LTHN_REMOTE_ENTRY: dấu hiệu protocol cho bản tải qua iex; file local không có cặp dấu dưới đây.
 $ErrorActionPreference = "Stop"
+$script:LthnRunFromNetwork = $false
+try { $script:LthnSourcePath = [string]$MyInvocation.MyCommand.Path; $script:LthnBlockText = [string]$MyInvocation.MyCommand.ScriptBlock.ToString() } catch { $script:LthnSourcePath = ""; $script:LthnBlockText = "" }
+if ([string]::IsNullOrWhiteSpace($script:LthnSourcePath)) { $script:LthnRunFromNetwork = $true }
+$script:LthnRunRoot = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($script:LthnRunRoot) -and $PSCommandPath) { $script:LthnRunRoot = Split-Path -Parent $PSCommandPath }
+if ($PSVersionTable.PSVersion.Major -lt 6 -and -not $script:LthnRunFromNetwork -and [string]::IsNullOrWhiteSpace($script:LthnRunRoot)) { $script:LthnRunRoot = (Get-Location).ProviderPath }
 $script:LthnBootstrapUrl = "https://raw.githubusercontent.com/k1lla187/lthn/main/run.ps1"
 $script:LthnZipUrl = "https://codeload.github.com/k1lla187/lthn/zip/refs/heads/main"
 
 function Resolve-LthnLocalToolkit {
     try {
-        $root = $PSScriptRoot
+        $root = $script:LthnRunRoot
+        if ([string]::IsNullOrWhiteSpace($root)) { $root = $PSScriptRoot }
         if ([string]::IsNullOrWhiteSpace($root) -and $PSCommandPath) { $root = Split-Path -Parent $PSCommandPath }
         if ([string]::IsNullOrWhiteSpace($root)) { return $null }
         $candidate = Join-Path $root "toolkit.ps1"
@@ -84,16 +92,14 @@ function Start-LthnOnlineToolkit {
     } catch { Write-Warning ("Không mở được cửa sổ mới: " + $_.Exception.Message); throw ("Mở PowerShell tại $InstallRoot và chạy (chỉ tiến trình con):`n" + $childScript) }
 }
 
-if ($MyInvocation.InvocationName -eq "." -or $MyInvocation.InvocationName -eq "&") { return }
-$lthnLocal = Resolve-LthnLocalToolkit
-if ($null -ne $lthnLocal) {
-    if ($PSVersionTable.PSVersion.Major -lt 6) { . ([scriptblock]::Create([IO.File]::ReadAllText($lthnLocal))); return }
-    & $lthnLocal @args; exit $LASTEXITCODE
-}
-if ($MyInvocation.InvocationName -ne "&" -and $MyInvocation.InvocationName -ne "iex") { throw "Không tìm thấy toolkit.ps1 cạnh run.ps1 hoặc dữ liệu được nạp từ bộ nhớ. Hãy chạy trong Windows PowerShell hoặc dùng lệnh irm | iex trong README." }
-try {
+# Nhánh online không dò file local; nếu thiếu marker thì đây là lệnh chạy file bình thường.
+if ($script:LthnRunFromNetwork) {
     Write-Host "Đang tải LAPTOPHN IT Support Toolkit cho phiên này..."
     $lthnStage = Join-Path $env:TEMP "lthn-toolkit"
-    $installed = Install-LthnOnlineToolkit -InstallRoot $lthnStage -TimeoutSec 60
-    Start-LthnOnlineToolkit -InstallRoot $installed
-} catch { Write-Warning ("Không hoàn tất khởi động online: " + $_.Exception.Message) }
+    try { $installed = Install-LthnOnlineToolkit -InstallRoot $lthnStage -TimeoutSec 60; Start-LthnOnlineToolkit -InstallRoot $installed }
+    catch { Write-Warning ("Không hoàn tất khởi động online: " + $_.Exception.Message) }
+    return
+}
+$lthnLocal = Join-Path $script:LthnRunRoot "toolkit.ps1"
+if (-not [IO.File]::Exists($lthnLocal)) { Write-Warning "Không tìm thấy toolkit.ps1 cạnh run.ps1. Hãy mở Windows PowerShell rồi chạy lại lệnh irm trong README."; return }
+. ([scriptblock]::Create([IO.File]::ReadAllText($lthnLocal)))

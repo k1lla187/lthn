@@ -17,8 +17,13 @@ param(
 
 $ErrorActionPreference = "Stop"
 $script:ToolkitRoot = $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot)) { $script:ToolkitRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
-if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot) -or -not [IO.Directory]::Exists($script:ToolkitRoot)) { throw "Không xác định được thư mục chứa toolkit.ps1. Chạy trực tiếp bằng -File từ thư mục dự án." }
+if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot) -and $PSCommandPath) { $script:ToolkitRoot = Split-Path -Parent $PSCommandPath }
+if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot) -and $MyInvocation.MyCommand.Path) { $script:ToolkitRoot = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot) -or -not [IO.Directory]::Exists($script:ToolkitRoot)) {
+    # PS5 có thể bỏ trống tên path khi nạp script trong bộ nhớ; chỉ dùng thư mục chứa toolkit.ps1 hoặc dự án đã đặt đúng làm việc.
+    $script:ToolkitRoot = (Get-Location).ProviderPath
+}
+if ([string]::IsNullOrWhiteSpace($script:ToolkitRoot) -or -not [IO.Directory]::Exists($script:ToolkitRoot)) { throw "Không xác định được thư mục chứa toolkit.ps1. Hãy chạy trực tiếp bằng -File từ thư mục dự án." }
 
 function Read-LthnMenuLine {
     param([string]$Prompt)
@@ -171,17 +176,24 @@ function Invoke-LthnMenu {
 function Initialize-LthnMenuModules {
     param([AllowNull()][AllowEmptyString()][string]$Root)
     $codeRoot = $script:ToolkitRoot
-    if (-not (Test-Path -LiteralPath (Join-Path $codeRoot "modules\kb.ps1") -PathType Leaf)) { $codeRoot = Join-Path (Split-Path -Parent $codeRoot) "default-workspace" }
-    if ([string]::IsNullOrWhiteSpace($Root)) { $rootToUse = $codeRoot } else { $rootToUse = $Root }
-    foreach ($module in @("modules\collector.ps1", "modules\diff.ps1", "modules\installer.ps1", "modules\tweaks.ps1", "modules\kb.ps1", "modules\report.ps1")) {
-        $path = Join-Path $codeRoot $module
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Thiếu module bắt buộc: $path" }
-        . $path
+    if (Test-Path -LiteralPath (Join-Path $codeRoot "modules\kb.ps1") -PathType Leaf) {
+        $moduleRoot = Join-Path $codeRoot "modules"
+    } else {
+        $moduleRoot = Join-Path (Split-Path -Parent $codeRoot) "default-workspace\modules"
+        if (-not (Test-Path -LiteralPath (Join-Path $moduleRoot "kb.ps1") -PathType Leaf)) { throw "Không xác định được thư mục modules." }
+        $codeRoot = Split-Path -Parent $moduleRoot
     }
-    $rootToUse = Resolve-LthnPortableRoot -PortableRoot $rootToUse
+    $rootToUse = $codeRoot
+    if (-not [string]::IsNullOrWhiteSpace($Root)) { $rootToUse = $Root }
+    if (-not (Test-Path -LiteralPath $rootToUse -PathType Container)) { throw "Không tìm thấy thư mục output: $rootToUse" }
+    $rootToUse = [IO.Path]::GetFullPath($rootToUse)
+    foreach ($name in @("collector","diff","installer","tweaks","kb","report")) {
+        $file = Join-Path $moduleRoot ($name + ".ps1")
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Thiếu module: $name" }
+        Import-Module -Name $file -Global -Force -ErrorAction Stop
+    }
     foreach ($asset in @("config\apps.json", "config\kb_errors.json", "templates\handover.html")) {
-        $assetPath = Join-Path $codeRoot $asset
-        if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) { throw "Thiếu tài nguyên bắt buộc: $asset" }
+        if (-not (Test-Path -LiteralPath (Join-Path $codeRoot $asset) -PathType Leaf)) { throw "Thiếu tài nguyên: $asset" }
     }
     $script:ToolkitRoot = $rootToUse
 }
