@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "description": "Danh mục dữ liệu phần mềm cho LAPTOPHN IT Support Toolkit. Chỉ gợi ý cài phần mềm có nguồn chính thức, không chứa cách vượt bản quyền. Các winget_id dưới đây đã đối chiếu manifest trong microsoft/winget-pkgs; installer chưa được triển khai.",
+  "packages": [
+    {
+      "id": "co-ban",
+      "name": "Gói cơ bản bàn giao máy",
+      "description": "Bộ ứng dụng thiết yếu cho laptop khách: duyệt web, giải nén, đọc PDF, soạn thảo văn phòng và xem media.",
+      "apps": [
+        {
+          "winget_id": "Google.Chrome",
+          "name": "Google Chrome",
+          "note": "Trình duyệt chính; kiểm tra trang web, tài khoản và tải tài liệu. Cần Internet khi cài đặt."
+        },
+        {
+          "winget_id": "7zip.7zip",
+          "name": "7-Zip",
+          "note": "Nén và giải nén ZIP, 7z, RAR, ISO; hữu ích khi sao lưu dữ liệu khách."
+        },
+        {
+          "winget_id": "Adobe.Acrobat.Reader.64-bit",
+          "name": "Adobe Acrobat Reader (64-bit)",
+          "note": "Đọc, in, ký và chú thích PDF bằng bản reader miễn phí chính thức từ Adobe; chỉ dùng cho Windows 64-bit."
+        },
+        {
+          "winget_id": "TheDocumentFoundation.LibreOffice",
+          "name": "LibreOffice",
+          "note": "Bộ văn phòng miễn phí, xử lý tài liệu/bảng tính/bài trình bày; lựa chọn hợp lệ về bản quyền khi khách không có giấy phép Microsoft Office."
+        },
+        {
+          "winget_id": "VideoLAN.VLC",
+          "name": "VLC media player",
+          "note": "Phát video/âm thanh, kiểm tra loa, tai nghe và thử tệp media của khách."
+        }
+      ]
+    },
+    {
+      "id": "trinh-duyet-bo-sung",
+      "name": "Trình duyệt bổ sung",
+      "description": "Gói tùy chọn để cài thêm trình duyệt thứ hai khi khách yêu cầu hoặc cần đối chiếu lỗi hiển thị.",
+      "apps": [
+        {
+          "winget_id": "Mozilla.Firefox",
+          "name": "Mozilla Firefox",
+          "note": "Trình duyệt mã nguồn mở; lựa chọn thay thế hoặc dùng để đối chiếu website."
+        }
+      ]
+    },
+    {
+      "id": "pdf-nhe",
+      "name": "Đọc PDF siêu nhẹ",
+      "description": "Gói tùy chọn cho máy cấu hình thấp hoặc khách chỉ cần xem PDF, không cần ký/chú thích như Acrobat Reader.",
+      "apps": [
+        {
+          "winget_id": "SumatraPDF.SumatraPDF",
+          "name": "SumatraPDF",
+          "note": "Trình đọc PDF/EPUB và một số định dạng tài liệu khác, khởi động nhanh; phần mềm miễn phí, mã nguồn mở."
+        }
+      ]
+    },
+    {
+      "id": "chan-doan",
+      "name": "Tiện ích chẩn đoán phần cứng",
+      "description": "Công cụ hỗ trợ đọc tình trạng ổ đĩa, đo tốc độ ổ đĩa và xem thông tin CPU/mainboard. Đây là ứng dụng kiểm tra, không thay thế quy trình chẩn đoán và không tự sửa hệ thống.",
+      "apps": [
+        {
+          "winget_id": "CrystalDewWorld.CrystalDiskInfo",
+          "name": "CrystalDiskInfo",
+          "note": "Đọc thông tin sức khỏe cơ bản của ổ HDD/SSD/NVMe nếu ổ hỗ trợ; dùng đối chiếu khi kiểm tra máy chậm hoặc nghi lỗi lưu trữ."
+        },
+        {
+          "winget_id": "CrystalDewWorld.CrystalDiskMark",
+          "name": "CrystalDiskMark",
+          "note": "Đo tốc độ đọc/ghi ổ đĩa khi cần đánh giá sau thay ổ hoặc kiểm tra hiệu năng; không chạy tự động khi bàn giao."
+        },
+        {
+          "winget_id": "CPUID.CPU-Z",
+          "name": "CPUID CPU-Z",
+          "note": "Xem thông tin CPU, bo mạch chủ và bộ nhớ; hỗ trợ đối chiếu linh kiện khi kiểm tra máy."
+        }
+      ]
+    }
+  ],
+  "needs_verification": [
+    {
+      "name": "Microsoft 365 Apps for enterprise",
+      "note": "Không đưa vào gói cài tự động. Manifest hiện có PackageIdentifier Microsoft.Office là bản Microsoft 365 Apps for enterprise, License: Commercial, cần giấy phép doanh nghiệp phù hợp. Chỉ bổ sung vào packages sau khi xác nhận gói, giấy phép và cách kích hoạt với khách; không dùng cách thay đổi bản quyền trái phép."
+    }
+  ]
+}
+

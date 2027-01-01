@@ -1,0 +1,36 @@
+name: Kiem tra cu phap va du lieu danh muc
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax-json:
+    name: Kiểm tra trên Windows PowerShell 5.1
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm tra cú pháp, JSON và không chạy collector
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($file in @(".\toolkit.ps1", ".\run.ps1", ".\modules\collector.ps1", ".\modules\diff.ps1")) {
+              $tokens = $null; $parseErrors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $file), [ref]$tokens, [ref]$parseErrors)
+              if ($parseErrors.Count -gt 0) {
+                  $parseErrors | ForEach-Object { Write-Host "$file : $($_.Message)" }
+                  throw "Lỗi cú pháp PowerShell trong $file"
+              }
+              Write-Host "Cú pháp hợp lệ: $file"
+          }
+          $catalog = ConvertFrom-Json -InputObject (Get-Content -Raw -Encoding UTF8 -LiteralPath ".\config\apps.json")
+          if ($catalog.version -ne 1) { throw "Phiên bản apps.json không được hỗ trợ." }
+          foreach ($package in $catalog.packages) {
+              foreach ($app in $package.apps) {
+                  if (-not $app.winget_id -or -not $app.name -or -not $app.note) { throw "Thiếu trường ứng dụng trong gói $($package.id)." }
+              }
+          }
+          Write-Host "JSON hợp lệ: apps.json"
+          Write-Host "Chỉ kiểm tra tĩnh, không gọi WMI, powercfg hoặc winget."

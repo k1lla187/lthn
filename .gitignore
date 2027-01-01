@@ -1,0 +1,27 @@
+# Báo cáo chẩn đoán, nhật ký và dữ liệu công việc máy thật
+/output/
+output/
+*.log
+*.tmp.xml
+batteryreport*.xml
+*battery*report*.xml
+
+# Cấu hình/ghi chú máy cá nhân; repo chỉ chứa cấu hình mẫu
+*.local.json
+.env
+.env.*
+local-config/
+config/job.json
+config/machine.json
+config/.local/
+.DS_Store
+Thumbs.db
+
+# Tạm, IDE, cache Python
+*.tmp
+*.bak
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
