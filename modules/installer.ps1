@@ -75,7 +75,7 @@ function Get-LthnInstallLogPath {
         return (Join-Path (Join-Path (Join-Path $safeRoot "output") $JobCode) "install_log.txt")
     }
     $name = "install_" + [DateTime]::UtcNow.ToString("yyyyMMdd-HHmmss-ffffff") + ".log"
-    return (Join-Path (Join-Path $safeRoot "output") ("install_logs\" + $name))
+    return (Join-Path (Join-Path (Join-Path $safeRoot "output") "install_logs") $name)
 }
 
 function Invoke-LthnWingetInstall {

@@ -103,6 +103,15 @@ try {
         Invoke-LthnInstallMenu -CatalogPath $catPath -PortableRoot (Join-Path $tempRoot 'no') -JobCode 'MOCK-NO' -ReadLine $no -TimeoutSeconds 30
         Assert-Equal $script:queue.Count 0 'N per-app consumes both prompts'
         Assert-True (-not [IO.File]::Exists((Join-Path $tempRoot 'no\output\MOCK-NO\install_log.txt'))) 'N does not invoke mock'
+        $script:savedSortPath = Get-LthnWingetCommand; $script:noJobReader=Invoke-Inputs -Lines @('a1','Y')
+        function Get-LthnWingetCommand { return [pscustomobject]@{ Found=$true; Path=(Join-Path $env:SystemRoot 'System32\sort.exe'); Message='' } }
+        try {
+            Invoke-LthnInstallMenu -CatalogPath $catPath -PortableRoot $mockRoot -ReadLine $script:noJobReader -TimeoutSeconds 30 | Out-Null
+            $noJobLogs = @(Get-ChildItem -LiteralPath (Join-Path $mockRoot 'output\install_logs') -Filter 'install_*.log' -File)
+            Assert-Equal $noJobLogs.Count 1 'no-job install log under output/install_logs'
+            Assert-True ((Read-Utf8 $noJobLogs[0].FullName) -match 'STATUS=failed') 'no-job install log records mock failure'
+            Assert-True ([IO.Directory]::Exists((Join-Path $mockRoot 'output\install_logs'))) 'no-job output directory exists'
+        } finally { . (Join-Path $repo 'modules\installer.ps1'); function Get-LthnWingetCommand { return $script:savedSortPath } }
     }
     Test-Case 'tweaks: synthetic temp dry-run never deletes; repair/UI confirm false never executes' {
         $tw=Join-Path $tempRoot 'tweaks'; $fx=Join-Path $tw 'fake-temp'; $non=Join-Path $fx 'nested'; $appData=Join-Path $tw 'output'
