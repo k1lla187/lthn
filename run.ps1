@@ -57,7 +57,7 @@ function Install-LthnOnlineToolkit {
         $children = @(Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop)
         if ($children.Count -ne 1 -or -not $children[0].PSIsContainer -or ($children[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "ZIP không có đúng một thư mục dự án." }
         $payload = $children[0].FullName
-        foreach ($required in @("toolkit.ps1", "modules\collector.ps1", "modules\diff.ps1", "config\apps.json")) {
+        foreach ($required in @("toolkit.ps1", "modules\collector.ps1", "modules\diff.ps1", "config\apps.json", "modules\qrcode.ps1", "modules\qr-classic-runtime.js", "vendor\qrcode-classic.js")) {
             if (-not (Test-Path -LiteralPath (Join-Path $payload $required) -PathType Leaf -ErrorAction Stop)) { throw "ZIP thiếu tệp bắt buộc: $required" }
         }
         if (Test-Path -LiteralPath $destination) {

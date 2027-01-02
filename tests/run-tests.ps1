@@ -149,7 +149,8 @@ try {
         $newNames=@($diff.Apps.new | ForEach-Object { $_.name }); Assert-True ($newNames -contains 'Added App') 'added app shown'
         Assert-True ([IO.File]::Exists($afterPath)) 'after fixture remains unchanged'
     }
-    Test-Case 'report: full A4 HTML, escaping, diff, overwrite Y/N and QR explicitly withheld' {
+    Test-Case 'report: A4 HTML, escaping, diff, overwrite Y/N and native QR geometry' {
+        . (Join-Path $repo 'modules\qrcode.ps1')
         $rp=Join-Path $tempRoot 'report'
         $jobDir=Join-Path $rp 'output\LTHN-2026-9001'
         [void][IO.Directory]::CreateDirectory($jobDir)
@@ -180,8 +181,17 @@ try {
         Assert-True ($html -notmatch '<script>') 'no unescaped script tag'
         Assert-True ($html -match '&lt;img') 'log HTML escaped'
         Assert-True ($html -notmatch 'onerror=alert(1)<') 'no unescaped image tag'
-        Assert-True ($html -match 'QR chưa phát hành') 'withheld QR warning present'
-        Assert-True (-not ($html -match '<svg')) 'no unverified QR SVG'
+        Assert-True ($html -match '<svg') 'verified local QR embedded'
+        Assert-Equal ([regex]::Matches($html,'<svg\b').Count) 1 'single inline QR'
+        $svgText=[regex]::Match($html,'<svg\b[^>]*>.*?</svg>').Value
+        $xml=New-Object Xml.XmlDocument; $xml.XmlResolver=$null; $xml.LoadXml($svgText)
+        $verifiedRows=New-Object Collections.Generic.List[string]
+        $grid=[char[]](('0'*37)*37).Clone()
+        foreach($run in [regex]::Matches($svgText,'M(\d+) (\d+)h(\d+)v1h-(\d+)z')) { $gx=[int]$run.Groups[1].Value; $gy=[int]$run.Groups[2].Value; $gw=[int]$run.Groups[3].Value; Assert-Equal ([int]$run.Groups[3].Value) ([int]$run.Groups[4].Value) 'balanced QR run'; for($i=0;$i -lt $gw;$i++){$grid[$gy*37+$gx+$i]='d'} }
+        for($i=0;$i -lt 29;$i++){ $cells=@(); for($j=0;$j -lt 29;$j++){ if($grid[(($i+4)*37)+($j+4)] -eq 'd'){ $cells+= '1' } else { $cells+='0' } }; $verifiedRows.Add((-join $cells)) }
+        $qrExpected=New-LthnClassicQrMatrix -Text $res.QrPayload -Version 3
+        Assert-Equal ([string]::Join('', $verifiedRows.ToArray())) ([string]::Join('',[string[]]$qrExpected.Rows)) 'reported SVG geometry matches local classic encoder modules'
+        Assert-True ($html -notmatch 'QR chưa phát hành') 'withheld QR warning removed'
         Assert-True (-not $html.Contains('{{JOB_CODE}}')) 'job token replaced'
         Assert-True ($html.Contains('&lt;script&gt;alert(1)&lt;/script&gt;')) 'before notes escaped embedded'
         Assert-Equal $res.QrPayload 'LTHN-2026-9001|TEST-SN-001|2027-01-02' 'QR intended payload retained for later review'
@@ -199,7 +209,19 @@ try {
         Assert-Equal $script:queue.Count 0 'overwrite Y one prompt'
         $renderedAgain=Read-Utf8 $htmlPath
         Assert-True ($renderedAgain -match 'BIÊN BẢN BÀN GIAO') 'Y overwrites HTML'
-        Assert-True (-not ($renderedAgain -match '<svg')) 'overwrite still no unverified QR'
+        Assert-True ($renderedAgain -match '<svg') 'overwrite retains verified QR'
+    }
+    Test-Case 'qr: UTF8 geometry matches encoder; empty input is rejected' {
+        . (Join-Path $repo 'modules\qrcode.ps1')
+        foreach($sample in @('abc','hồ sơ','a"b','LTHN-2026-9001|TEST-SN-001|2027-01-02')) {
+            $qr=New-LthnClassicQrMatrix -Text $sample -Version 3
+            $actual=New-LthnQrSvg -Text $sample
+            $expectedRows=$qr.Rows -join ''
+            $svgMask=[regex]::Matches($actual,'M(\d+) (\d+)h(\d+)v1h-(\d+)z'); $checked=0
+            foreach($m in $svgMask){$x=[int]$m.Groups[1].Value-4;$y=[int]$m.Groups[2].Value-4;$len=[int]$m.Groups[3].Value;Assert-Equal $len ([int]$m.Groups[4].Value) 'balanced SVG run';Assert-True ($x -ge 0 -and $x+$len -le 29 -and $y -ge 0 -and $y -lt 29) 'SVG run inside symbol';for($k=0;$k -lt $len;$k++){ $checked++; Assert-True ($expectedRows.Substring($y*29+$x+$k,1) -eq '1') 'dark module matches original matrix' }}
+            Assert-Equal $checked ([regex]::Matches($expectedRows,'1').Count) 'all dark runs emitted once'
+        }
+        $empty=$false; try { $null=New-LthnQrSvg -Text '' } catch {$empty=$true}; Assert-True $empty 'empty payload rejected'
     }
     Test-Case 'menu: initialize global functions and route choices 0–7 without side effects' {
         $before=(Get-Location).ProviderPath

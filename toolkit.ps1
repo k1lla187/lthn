@@ -195,7 +195,7 @@ function Initialize-LthnMenuModules {
     $rootToUse = $codeRoot   # output/log root only; asset root always points at the source package.
     if (-not [string]::IsNullOrWhiteSpace($Root)) { $rootToUse = [IO.Path]::GetFullPath($Root) }
     if (-not (Test-Path -LiteralPath $rootToUse -PathType Container)) { [void][IO.Directory]::CreateDirectory($rootToUse) }
-    foreach ($asset in @("config\apps.json", "config\kb_errors.json", "templates\handover.html")) {
+    foreach ($asset in @("config\apps.json", "config\kb_errors.json", "templates\handover.html", "modules\qrcode.ps1", "modules\qr-classic-runtime.js", "vendor\qrcode-classic.js")) {
         if (-not (Test-Path -LiteralPath (Join-Path $codeRoot $asset) -PathType Leaf)) { throw "Thiếu tài nguyên: $asset" }
     }
     $script:LthnMenuAssetRoot = $codeRoot

@@ -104,9 +104,28 @@ function Read-LthnHandoverText {
 }
 function New-LthnQrSvg {
     param([Parameter(Mandatory = $true)][string]$Text)
-    # Chưa phát hành QR: chức năng bị vô hiệu hóa cho đến khi có kiểm chứng đầu đọc.
-    Write-Warning "QR chưa phát hành."
-    return ""
+    if ($null -eq $Text -or $Text -eq '' -or [Text.Encoding]::UTF8.GetBytes($Text).Length -gt 53) {
+        throw "Nội dung QR phải dài 1–53 byte UTF-8."
+    }
+    $classic = Join-Path (Split-Path -Parent $PSScriptRoot) "vendor\qrcode-classic.js"
+    if (-not [IO.File]::Exists($classic)) { throw "Thiếu bộ mã QR đi kèm: $classic" }
+    # Classic Matrix/RS encoder (MIT), run by the OS JScript engine in a child host: no network or Node.
+    if (-not (Get-Command New-LthnClassicQrMatrix -CommandType Function -ErrorAction SilentlyContinue)) { throw 'Thiếu mô-đun QR offline: modules\qrcode.ps1' }
+    $qr = New-LthnClassicQrMatrix -Text $Text -Version 3
+    $rows = [string]::Join('', $qr.Rows)
+    if ($rows.Length -ne 841 -or $rows -notmatch '^[01]+$') { throw "Bộ mã QR trả dữ liệu ma trận không hợp lệ." }
+    # A quiet-zone vector SVG, one path for all dark horizontal runs.
+    $quiet=4; $path=New-Object Text.StringBuilder
+    for ($y=0; $y -lt 29; $y++) {
+        $x=0; $line=$rows.Substring($y*29,29)
+        while ($x -lt 29) {
+            if ($line[$x] -eq '1') {
+                $start=$x; while ($x -lt 29 -and $line[$x] -eq '1') { $x++ }
+                [void]$path.Append(('M{0} {1}h{2}v1h-{2}z' -f ($start+$quiet),($y+$quiet),($x-$start)))
+            } else { $x++ }
+        }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" width="160" height="160" role="img" aria-label="Mã QR đối chiếu hồ sơ"><rect width="37" height="37" fill="#fff"/><path fill="#000" d="' + $path.ToString() + '"/></svg>'
 }
 function ConvertTo-LthnHandoverHardwareRows {
     param($Report)
@@ -130,7 +149,7 @@ function Get-LthnHandoverDiffItems {
     param($Diff)
     $all=@()
     if ($null -eq $Diff) { return @() }
-    foreach ($name in @("Hardware","Devices","Apps","Disks","Battery")) {
+    foreach ($name in @("Hardware","Gpus","Disks","Apps","Battery","Statuses")) {
         $section=Get-LthnHandoverProperty $Diff $name
         if ($null -eq $section) { continue }
         $hasLists=$false
@@ -179,16 +198,14 @@ function New-LthnHandoverReport {
     if ([Text.Encoding]::UTF8.GetBytes($payload).Length -gt 53) { throw "Nội dung QR vượt giới hạn 53 byte. Chưa xuất. Hãy rút gọn serial/mã job hoặc tạo mã QR bằng công cụ tin cậy." }
     if (-not (Test-Path -LiteralPath $TemplatePath -PathType Leaf)) { throw "Thiếu mẫu biên bản: $TemplatePath" }
     $template=Read-LthnHandoverText -Path $TemplatePath
-    $logo=""; $svg=""
-    # Không sinh hay phát hành QR chưa qua đầu đọc độc lập.
-    $logo="<p><strong>QR chưa phát hành.</strong> Chức năng đang chờ kiểm chứng đầu đọc. Đối chiếu mã job, serial và hồ sơ gốc.</p>"
-    Write-Warning $logo
+    # Chỉ chèn SVG do encoder cục bộ tạo; nếu thiếu thành phần thì dừng, không xuất biên bản nửa vời.
+    $svg=New-LthnQrSvg -Text $payload
     $dev=Get-LthnHandoverProperty $before "device"
     $fields=@{
         "JOB_CODE"=$validJob; "SERIAL"=(ConvertTo-LthnHandoverHtml $serial);
         "HARDWARE_ROWS"=""; "AFTER_STATUS"=""; "DIFF_ROWS"=""; "NOTES"=""; "INSTALL_LOGS"="";
         "CUSTOMER"=(ConvertTo-LthnHandoverHtml $Customer); "PHONE"=(ConvertTo-LthnHandoverHtml $Phone); "RECEIVED"=(ConvertTo-LthnHandoverHtml $Received); "REPAIR_NOTE"=(ConvertTo-LthnHandoverHtml $RepairNote); "HANDOVER_DATE"=(ConvertTo-LthnHandoverHtml $HandoverDate);
-        "QR_SVG"=$logo
+        "QR_SVG"=$svg
     }
     $deviceRows=@("manufacturer","model","serial","bios_version","os","cpu","ram_gb","battery_wear_pct");
     $h="<table class=`"data`"><thead><tr><th>Thông số</th><th>Before</th><th>After</th><th>Thay đổi</th></tr></thead><tbody>"
@@ -237,6 +254,6 @@ function Invoke-LthnHandoverReportMenu {
         $note = & $ReadLine "Ghi chú sửa chữa/hiện trạng (Enter bỏ qua): "
         $date = & $ReadLine "Ngày bàn giao yyyy-MM-dd (Enter = hôm nay): "
         $created = New-LthnHandoverReport -PortableRoot $PortableRoot -JobCode $job -Customer $customer -Phone $phone -Received $received -RepairNote $note -HandoverDate $date -TemplatePath $TemplatePath -ReadLine $ReadLine
-        if ($null -ne $created) { Write-Host ("Đã tạo biên bản: " + $created.OutputPath); Write-Host "Biên bản chưa có mã QR phát hành. Kiểm tra kỹ dữ liệu trước khi bàn giao." }
+        if ($null -ne $created) { Write-Host ("Đã tạo biên bản: " + $created.OutputPath); Write-Host "Biên bản có QR đối chiếu cục bộ. Kiểm tra kỹ dữ liệu trước khi bàn giao." }
     } catch { Write-Warning ("Chưa tạo được biên bản: " + $_.Exception.Message) }
 }

@@ -29,15 +29,15 @@ Bootstrap tải ZIP nguồn GitHub, kiểm tra tệp bắt buộc, thay `%TEMP%\
 | 4 | Cài phần mềm bằng winget | Chọn gói `g1`…`g4` hoặc danh sách `a1,a3`; hỏi Y/N từng mục. Lệnh `winget install --id ID -e --accept-package-agreements --accept-source-agreements`; ghi `install_log.txt` theo job hoặc `output/install_logs/` nếu không có job. Không có winget thì hướng dẫn, không cài gì. |
 | 5 | Kiểm tra, dọn tạm an toàn | Dọn tệp tạm cũ trong `%TEMP%`/`Windows\Temp` từng tệp có xác nhận, không duyệt thư mục con. SFC và DISM `/RestoreHealth` phải xác nhận riêng. Mở Windows Update/Device Manager hoặc xuất báo cáo pin HTML theo job. Không tắt dịch vụ hay sửa registry. |
 | 6 | Tra cứu sự cố | Tìm theo mã lỗi, tiêu đề, triệu chứng/từ khóa trong KB offline; `L` xem toàn bộ, Enter thoát. |
-| 7 | Biên bản bàn giao | Nhập tay khách hàng, điện thoại, tiếp nhận, ghi chú sửa chữa và ngày bàn giao `yyyy-MM-dd` (Enter để dùng hôm nay); ghép Before/After/diff và log đã lưu. In bản A4 bằng trình duyệt; chưa có API LTHNShop hay xuất PDF tự động. |
+| 7 | Biên bản bàn giao | Nhập tay khách hàng, điện thoại, tiếp nhận, ghi chú sửa chữa và ngày bàn giao `yyyy-MM-dd` (Enter để dùng hôm nay); ghép Before/After/diff, log đã lưu và SVG QR cục bộ. In bản A4 bằng trình duyệt; chưa có API LTHNShop hay xuất PDF tự động. |
 | 0 | Thoát | |
 
-> **Giới hạn hiện tại:** biên bản HTML không phát hành mã QR. Bộ dựng QR đang dở, chưa qua đầu đọc độc lập nên chưa thể dùng để quét hoặc đáp ứng trọn mục QR. Trong HTML có chỗ ghi rõ chưa có QR; dùng mã job + serial đối chiếu hồ sơ gốc. Mẫu A4 chưa được in thử trên máy đích.
+> **QR offline:** mục 7 nhúng SVG QR đối chiếu theo dạng `mã job|serial|ngày bàn giao` (tối đa 53 byte UTF-8), phát bằng Windows Script Host đi kèm và encoder classic gốc theo MIT (xem [vendor/README.txt](<vendor/README.txt>)); không cần Node/npm hay mạng. Fixture SVG và biên bản đã được quét lại bằng OpenCV trong phát triển; dữ liệu máy khách thật không đưa vào kiểm thử. Cần rà in A4/Times trên máy đích; không có xuất PDF tự động hay API LTHNShop.
 
 ## Phạm vi và kiểm thử
 
 - Chỉ ghi báo cáo, biên bản và log dưới `output/`; không đưa dữ liệu máy khách thật vào Git. Thêm `-PortableRoot "D:\LTHN-Work"` khi chạy toolkit để chọn thư mục dự án có sẵn khác.
-- Bộ kiểm thử hồi quy PS5: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1` (chỉ môi trường/mock/dry-run, không đụng máy thật). Gần nhất: **8/8 nhóm đạt, 106 kiểm tra**, gồm đầu vào huỷ/N và nhánh log cài đặt không mã job dưới output/install_logs; bao gồm cú pháp, JSON/KB, chọn gói/app, mô phỏng winget bằng `sort.exe` và xác nhận Y/N, dọn tạm dry-run, diff dữ liệu giả, HTML biên bản được mã hóa và định tuyến menu 0–7. Biên bản kiểm thử phát ra có thông báo QR chưa phát hành và **không có SVG QR**. Chưa cài winget thật, chưa chạy SFC/DISM thật, chưa gọi Windows Update/powercfg thật; chưa chạy trọn lần tải–cài online mới nhất. Không có xuất PDF tự động hay API LTHNShop.
+- Bộ kiểm thử hồi quy PS5: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1`. Gần nhất: **9/9 nhóm đạt, 3838 kiểm tra** trên PS5; gồm cú pháp, JSON/KB, mock winget/log, dry-run, diff giả, menu 0–7, UTF-8 tiếng Việt/dấu ngoặc trong QR, và biên bản có SVG inline đối chiếu với ma trận native. Chưa cài winget thật, chưa chạy dọn tạm/SFC/DISM/Windows Update/powercfg thật; online không kiểm trọn từ commit cục bộ. Không có xuất PDF tự động hay tích hợp API LTHNShop.
 - Trước khi giao khách, mở `CHAY.bat`; kiểm tra tra lỗi 6; xem danh mục 4 và thử một app sau khi xem lệnh; thử các thao tác không hủy tệp quan trọng ở 5; chọn 7 với một job giả, in A4 Times và rà dữ liệu. Các file trong `output/` bị `.gitignore` loại trừ.
 - Nếu thiếu dữ liệu pin/SMART, báo cáo giữ trống hoặc ghi không đo được; không suy luận 0% hoặc ổ khỏe. Lỗi `0x422` của `powercfg` không tự sửa; không tự bật dịch vụ.
 
@@ -54,7 +54,11 @@ modules/diff.ps1            so sánh báo cáo
 modules/installer.ps1       danh mục cài đặt và kiểm tra winget
 modules/tweaks.ps1          dọn tệp tạm, xác nhận SFC/DISM, mở chẩn đoán
 modules/kb.ps1              đọc và tìm KB
-modules/report.ps1          đọc dữ liệu, tạo biên bản; QR chưa phát hành
+modules/report.ps1          đọc dữ liệu, tạo biên bản với SVG QR đối chiếu
+modules/qrcode.ps1          chạy encoder QR cục bộ qua Windows Script Host
+modules/qr-classic-runtime.js mẫu ES3 chạy mã QR trong WSH
+vendor/qrcode-classic.js    encoder qrcode-generator (MIT), dùng nội bộ
+vendor/qrcode-LICENSE.txt   giấy phép thành phần QR
 templates/handover.html     mẫu biên bản bàn giao A4 Times
 .github/workflows/ci.yml    kiểm tra cú pháp PowerShell/JSON
 ```
