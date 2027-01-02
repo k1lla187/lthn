@@ -224,6 +224,8 @@ try {
         $empty=$false; try { $null=New-LthnQrSvg -Text '' } catch {$empty=$true}; Assert-True $empty 'empty payload rejected'
     }
     Test-Case 'menu: initialize global functions and route choices 0–7 without side effects' {
+        . (Join-Path $repo 'modules\collector.ps1')
+        $global:localPathsBefore=@(Get-ChildItem -LiteralPath (Join-Path $repo 'output') -Directory -Force -ErrorAction Stop | % FullName)
         $before=(Get-Location).ProviderPath
         Initialize-LthnMenuModules -Root $repo
         Assert-Equal (Get-Location).ProviderPath $before 'init does not chdir'
@@ -255,6 +257,7 @@ try {
         Assert-Equal $script:queue.Count 0 'current handler reads both mocked prompts'
         Assert-Equal @($menuWarnings | Where-Object { $_ -and $_.Message -match 'ReadLine|parameter name|Hết dữ liệu nhập' }).Count 0 'binding and input errors absent'
         Assert-Equal @($global:mc | Where-Object { $_ -like 'legacy-module*' }).Count 0 'legacy module mock unreachable'
+        Assert-Equal @(Get-ChildItem -LiteralPath (Join-Path $repo 'output') -Directory -Force -ErrorAction Stop | % FullName).Count $global:localPathsBefore.Count 'menu test creates no output prefix in repo'
     }
 } catch { Write-Host ('UNHANDLED: ' + $_.Exception.Message + ' AT ' + $_.InvocationInfo.PositionMessage); $fail++; } finally { if (-not $KeepTemp -and [IO.Directory]::Exists($tempRoot)) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue } }
 Write-Host ('RESULT pass=' + $pass + ' fail=' + $fail + ' assertions=' + $assertions + ' temp=' + $tempRoot)

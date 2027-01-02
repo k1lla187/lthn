@@ -37,7 +37,7 @@ Bootstrap tải ZIP nguồn GitHub, kiểm tra tệp bắt buộc, thay `%TEMP%\
 ## Phạm vi và kiểm thử
 
 - Chỉ ghi báo cáo, biên bản và log dưới `output/`; không đưa dữ liệu máy khách thật vào Git. Thêm `-PortableRoot "D:\LTHN-Work"` khi chạy toolkit để chọn thư mục dự án có sẵn khác.
-- Bộ kiểm thử hồi quy PS5: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1`. Gần nhất: **9/9 nhóm đạt, 3841 kiểm tra** trên PS5; gồm cú pháp, JSON/KB, mock winget/log, dry-run, diff giả, menu 0–7, UTF-8 tiếng Việt/dấu ngoặc trong QR, và biên bản có SVG inline đối chiếu với ma trận native. Chưa cài winget thật, chưa chạy dọn tạm/SFC/DISM/Windows Update/powercfg thật; online không kiểm trọn từ commit cục bộ. Không có xuất PDF tự động hay tích hợp API LTHNShop.
+- Bộ kiểm thử hồi quy PS5: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1`. Gần nhất: **9/9 nhóm đạt, 3842 kiểm tra** trên PS5; gồm cú pháp, JSON/KB, mock winget/log, dry-run, diff giả, menu 0–7, UTF-8 tiếng Việt/dấu ngoặc trong QR, và biên bản có SVG inline đối chiếu với ma trận native. Chưa cài winget thật, chưa chạy dọn tạm/SFC/DISM/Windows Update/powercfg thật; online không kiểm trọn từ commit cục bộ. Không có xuất PDF tự động hay tích hợp API LTHNShop.
 - Trước khi giao khách, mở `CHAY.bat`; kiểm tra tra lỗi 6; xem danh mục 4 và thử một app sau khi xem lệnh; thử các thao tác không hủy tệp quan trọng ở 5; chọn 7 với một job giả, in A4 Times và rà dữ liệu. Các file trong `output/` bị `.gitignore` loại trừ.
 - Nếu thiếu dữ liệu pin/SMART, báo cáo giữ trống hoặc ghi không đo được; không suy luận 0% hoặc ổ khỏe. Lỗi `0x422` của `powercfg` không tự sửa; không tự bật dịch vụ.
 
