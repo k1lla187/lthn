@@ -145,11 +145,47 @@ function Invoke-LthnMenuStep {
     # Giữ code/data gốc; PortableRoot chỉ là nơi ghi output/log.
     $assetRoot = $(if ($moduleRoot) { Split-Path -Parent $moduleRoot } else { $script:LthnMenuAssetRoot })
     $choiceText = ([string]$Choice).Trim()
+    function Invoke-LthnMenuCollect {
+    param([Parameter(Mandatory = $true)][ValidateSet("before", "after")][string]$Stage,[scriptblock]$ReadLine = $null)
+    $reader = $(if ($null -ne $ReadLine) { $ReadLine } else { ${function:Read-LthnMenuLine} })
+    $assetRoot = $script:ToolkitRoot
+    Write-Host ""
+    Write-Host "Quét cấu hình $Stage."
+    $job = & $reader "Nhập mã job (ví dụ LTHN-2026-0001; để trống để huỷ): "
+    if ([string]::IsNullOrWhiteSpace($job)) { Write-Host "Đã huỷ."; return }
+    $message = & $reader "Ghi chú tuỳ chọn (Enter để bỏ qua): "
+    try { $validJob = Resolve-LthnJobCode -JobCode $job; $reportPath = Join-Path (Join-Path (Join-Path $assetRoot "output") $validJob) ("report_{0}.json" -f $Stage) }
+    catch { Write-Warning $_.Exception.Message; return }
+    $redo = $false
+    if (Test-Path -LiteralPath $reportPath -PathType Leaf) {
+        $answer = & $reader "Báo cáo $Stage của mã này đã tồn tại. Ghi đè? Nhập Y để xác nhận (mặc định không): "
+        if ($answer -notmatch "^[Yy]$") { Write-Host "Đã giữ nguyên báo cáo cũ."; return }
+        $redo = $true
+    } elseif (Test-Path -LiteralPath $reportPath) {
+        Write-Warning "Đường dẫn báo cáo đang là thư mục; không thể ghi đè. $reportPath"
+        return
+    }
+    Write-Host "Đang quét; vui lòng chờ..."
+    try {
+        $exportArgs = @{ JobCode = $validJob; Stage = $Stage; PortableRoot = $assetRoot; Notes = $message }
+        if ($redo) { $exportArgs.Force = $true }
+        $result = Export-DeviceReport @exportArgs
+        if ($null -eq $result) { throw "Export-DeviceReport không trả về thông tin tệp." }
+        Write-Host "Đã lưu báo cáo: $($result.ReportPath)"
+        Write-Host "Log: $($result.LogPath)"
+        if ($null -ne $result.BatteryReportPath) { Write-Host "Báo cáo pin gốc: $($result.BatteryReportPath)" }
+        else { Write-Host "Chưa tạo được báo cáo pin; xem ghi chú cảnh báo trong JSON/log." }
+    } catch {
+        Write-Warning $_.Exception.Message
+        Write-Host "Xem thông báo trên để xử lý; có thể thử lại hoặc chọn menu khác."
+    }
+}
     try {
         switch ($choiceText) {
-            "1" { Invoke-LthnMenuCollect -Stage before -ReadLine $reader }
-            "2" { Invoke-LthnMenuCollect -Stage after -ReadLine $reader }
-            "3" { Invoke-LthnMenuCompare -ReadLine $reader }
+            # Reuse the current helper in this dispatcher scope; old module globals may lack ReadLine.
+            "1" { & ${function:Invoke-LthnMenuCollect} before $reader }
+            "2" { & ${function:Invoke-LthnMenuCollect} after $reader }
+            "3" { & ${function:Invoke-LthnMenuCompare} $reader }
             "4" {
                 $code = (& $reader "Mã job để lưu log cài đặt (Enter bỏ qua): ")
                 if ($null -eq $code) { return $true }
@@ -170,6 +206,7 @@ function Invoke-LthnMenuStep {
     $keepGoing = $true
     if ($null -eq $more) { $keepGoing = $false }
     return $keepGoing
+
 }
 function Invoke-LthnMenu {
     while ($true) {

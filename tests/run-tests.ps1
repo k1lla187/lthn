@@ -229,13 +229,15 @@ try {
         Assert-Equal (Get-Location).ProviderPath $before 'init does not chdir'
         foreach ($fn in @('Get-LthnKnowledgeBase','Invoke-LthnKbMenu','Compare-DeviceReports','Invoke-LthnInstallMenu','Invoke-LthnTweaksMenu','Invoke-LthnHandoverReportMenu')) { Assert-True ([bool](Get-Command $fn -CommandType Function -ErrorAction SilentlyContinue)) ('menu global function '+$fn) }
         $global:mc=@()
-        function global:Invoke-LthnMenuCollect { param($Stage,$ReadLine) Write-Host ('Collect invoked '+$Stage) ; $global:mc += $Stage }
+        function global:Invoke-LthnMenuCollect { param([Parameter(Mandatory=$true)][ValidateSet('before','after')][string]$Stage) $global:mc += ('legacy-module '+$Stage) }
         function global:Invoke-LthnMenuCompare { param($ReadLine) $global:mc += 'Compare' }
         function global:Invoke-LthnInstallMenu { param($CatalogPath,$PortableRoot,$JobCode,$ReadLine,$TimeoutSeconds) $global:mc += 'Install' }
         function global:Invoke-LthnTweaksMenu { param($PortableRoot,$JobCode,$ReadLine) $global:mc += 'Tweaks' }
         function global:Invoke-LthnKbMenu { param($KbPath,$ReadLine) $global:mc += 'KB' }
         function global:Invoke-LthnHandoverReportMenu { param($PortableRoot,$TemplatePath,$ReadLine) $global:mc += 'Report' }
-        $cases=@(@('1',@()),@('2',@()),@('3',@()),@('4',@('MOCK-JOB')),@('5',@('MOCK-JOB','')),@('6',@()),@('7',@()),@('0',@()))
+        # ReadLine absent intentionally, like the legacy module-helpers; reject the two observe inputs before any export.
+        $global:mc=@()
+        $cases=@(@('1',@('!invalid!','')),@('2',@('!invalid!','')),@('3',@()),@('4',@('MOCK-JOB')),@('5',@('MOCK-JOB','')),@('6',@()),@('7',@()),@('0',@()))
         foreach ($c in $cases) {
             $reader=Invoke-Inputs -Lines $c[1]
             $result=Invoke-LthnMenuStep -Choice $c[0] -InputReader $reader
@@ -243,7 +245,16 @@ try {
         }
         Assert-True ($global:mc -contains 'Install') 'menu choice 4 delegated to mock'
         Assert-True ($global:mc -contains 'Compare') 'menu choice 3 delegated to mock'
-        Assert-Equal (@($global:mc | Where-Object { $_ }) -join ',') 'before,after,Compare,Install,Tweaks,KB,Report' 'menu choices 1–7 delegated in order'
+        Assert-Equal (@($global:mc | Where-Object { $_ }) -join ',') 'Compare,Install,Tweaks,KB,Report' 'observe routes bypass legacy module mocks; other routes still work'
+        # Regression: the current wrapper receives a typed reader containing deliberately invalid job.
+        # Use empty note also, so absence of ReadLine binding error is observed in real function execution.
+        $reader=Invoke-Inputs -Lines @('!invalid!','')
+        $global:mc=@()
+        $global:menuWarnings=@()
+        $result=Invoke-LthnMenuStep -Choice 1 -InputReader $reader -WarningVariable menuWarnings -WarningAction SilentlyContinue 4>$null
+        Assert-Equal $script:queue.Count 0 'current handler reads both mocked prompts'
+        Assert-Equal @($menuWarnings | Where-Object { $_ -and $_.Message -match 'ReadLine|parameter name|Hết dữ liệu nhập' }).Count 0 'binding and input errors absent'
+        Assert-Equal @($global:mc | Where-Object { $_ -like 'legacy-module*' }).Count 0 'legacy module mock unreachable'
     }
 } catch { Write-Host ('UNHANDLED: ' + $_.Exception.Message + ' AT ' + $_.InvocationInfo.PositionMessage); $fail++; } finally { if (-not $KeepTemp -and [IO.Directory]::Exists($tempRoot)) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue } }
 Write-Host ('RESULT pass=' + $pass + ' fail=' + $fail + ' assertions=' + $assertions + ' temp=' + $tempRoot)
