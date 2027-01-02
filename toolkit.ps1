@@ -140,6 +140,7 @@ function Invoke-LthnMenuCompare {
 }
 
 function Invoke-LthnMenuStep {
+    [CmdletBinding()]
     param([AllowNull()][AllowEmptyString()][string]$Choice, [scriptblock]$InputReader = $null)
     $reader = $(if ($null -ne $InputReader) { $InputReader } else { ${function:Read-LthnMenuLine} })
     # Giữ code/data gốc; PortableRoot chỉ là nơi ghi output/log.
@@ -154,7 +155,13 @@ function Invoke-LthnMenuStep {
     $job = & $reader "Nhập mã job (ví dụ LTHN-2026-0001; để trống để huỷ): "
     if ([string]::IsNullOrWhiteSpace($job)) { Write-Host "Đã huỷ."; return }
     $message = & $reader "Ghi chú tuỳ chọn (Enter để bỏ qua): "
-    try { $validJob = Resolve-LthnJobCode -JobCode $job; $reportPath = Join-Path (Join-Path (Join-Path $assetRoot "output") $validJob) ("report_{0}.json" -f $Stage) }
+    try {
+        $jobValidator = Join-Path (Join-Path (Split-Path -Parent $PSCommandPath) 'modules') 'collector.ps1'
+        if (-not [IO.File]::Exists($jobValidator)) { throw ('Thiếu mô-đun xác thực: ' + $jobValidator) }
+        $validatorModule = Import-Module -Name $jobValidator -PassThru -Global -Force -ErrorAction Stop
+        $validJob = Resolve-LthnJobCode -JobCode $job
+        $reportPath = Join-Path (Join-Path (Join-Path $assetRoot 'output') $validJob) ('report_{0}.json' -f $Stage)
+    }
     catch { Write-Warning $_.Exception.Message; return }
     $redo = $false
     if (Test-Path -LiteralPath $reportPath -PathType Leaf) {

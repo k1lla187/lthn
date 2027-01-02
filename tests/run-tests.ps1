@@ -250,13 +250,15 @@ try {
         Assert-Equal (@($global:mc | Where-Object { $_ }) -join ',') 'Compare,Install,Tweaks,KB,Report' 'observe routes bypass legacy module mocks; other routes still work'
         # Regression: the current wrapper receives a typed reader containing deliberately invalid job.
         # Use empty note also, so absence of ReadLine binding error is observed in real function execution.
+        function global:Resolve-LthnJobCode { param($JobCode) throw ('Stale outer validator called '+$JobCode) }
         $reader=Invoke-Inputs -Lines @('!invalid!','')
         $global:mc=@()
         $global:menuWarnings=@()
         $result=Invoke-LthnMenuStep -Choice 1 -InputReader $reader -WarningVariable menuWarnings -WarningAction SilentlyContinue 4>$null
         Assert-Equal $script:queue.Count 0 'current handler reads both mocked prompts'
         Assert-Equal @($menuWarnings | Where-Object { $_ -and $_.Message -match 'ReadLine|parameter name|Hết dữ liệu nhập' }).Count 0 'binding and input errors absent'
-        Assert-Equal @($global:mc | Where-Object { $_ -like 'legacy-module*' }).Count 0 'legacy module mock unreachable'
+        Assert-True (@($menuWarnings | Where-Object { $_ -and $_.ToString() -match 'JobCode không hợp lệ' }).Count -ge 1) 'current observer resolves validator inside its function scope'
+        Assert-Equal @($global:mc | Where-Object { $_ -like 'legacy-module*' }).Count 0 'legacy module callback unreachable'
         Assert-Equal @(Get-ChildItem -LiteralPath (Join-Path $repo 'output') -Directory -Force -ErrorAction Stop | % FullName).Count $global:localPathsBefore.Count 'menu test creates no output prefix in repo'
     }
 } catch { Write-Host ('UNHANDLED: ' + $_.Exception.Message + ' AT ' + $_.InvocationInfo.PositionMessage); $fail++; } finally { if (-not $KeepTemp -and [IO.Directory]::Exists($tempRoot)) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue } }
