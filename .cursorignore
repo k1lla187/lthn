@@ -1,0 +1,11 @@
+# Keep bulky or private generated artifacts out of AI context.
+output/
+*.log
+*.xml
+.git/
+node_modules/
+__pycache__/
+*.tmp
+temp/
+SLEEP_REPORT.md
+OVERNIGHT_REPORT.md
